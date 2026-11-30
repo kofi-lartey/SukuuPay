@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { initialsOf } from '../../../utils/parentFormat';
+import StudentAvatar from '../../students/StudentAvatar';
 
 /**
  * The student context row every portal page opens with.
@@ -16,6 +16,15 @@ import { initialsOf } from '../../../utils/parentFormat';
  */
 const StudentRow = ({ student, school, backHref, trailing, className = '' }) => {
   const name = student?.studentName || 'Student';
+  const imageUrl = student?.studentImage;
+
+  const handleImageClick = (e) => {
+    if (imageUrl) {
+      e.preventDefault();
+      e.stopPropagation();
+      window.open(imageUrl, '_blank', 'noopener,noreferrer');
+    }
+  };
 
   return (
     <div className={`flex items-center gap-3 ${className}`}>
@@ -42,12 +51,15 @@ const StudentRow = ({ student, school, backHref, trailing, className = '' }) => 
         </Link>
       ) : null}
 
-      <span
-        aria-hidden="true"
-        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-[14px] font-extrabold text-[#0A5C36] ring-1 ring-inset ring-emerald-200"
+      <a
+        href={imageUrl || '#'}
+        onClick={handleImageClick}
+        className="flex shrink-0"
+        aria-label={imageUrl ? `View ${name}'s photo` : undefined}
+        style={{ cursor: imageUrl ? 'pointer' : 'default' }}
       >
-        {initialsOf(name)}
-      </span>
+        <StudentAvatar student={student} size="md" decorative={false} />
+      </a>
 
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">

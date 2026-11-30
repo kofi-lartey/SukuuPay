@@ -160,6 +160,17 @@ const Profile = () => {
                 Call school
               </a>
             ) : null}
+            {school?.phone ? (
+              <a
+                href={`https://wa.me/${school.phone}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-[12.5px] font-extrabold text-slate-700 transition-colors hover:border-emerald-200 hover:bg-emerald-50 hover:text-[#0A5C36]"
+              >
+                <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                WhatsApp
+              </a>
+            ) : null}
             {school?.email ? (
               <a
                 href={`mailto:${school.email}`}

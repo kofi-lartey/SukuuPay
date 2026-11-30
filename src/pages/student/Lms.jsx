@@ -3,11 +3,17 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { getStudentLms, startStudentLmsAssessment, submitStudentLmsAssessment } from '../../services/student';
 import api from '../../services/api';
-import { BookOpen, ClipboardList, PlayCircle, CheckCircle2, Clock, ChevronRight, Calendar, Sparkles, Loader2, AlertCircle, RefreshCw, Video } from 'lucide-react';
+import { BookOpen, ClipboardList, CheckCircle2, Clock, ChevronRight, ChevronLeft, Calendar, Sparkles, Loader2, AlertCircle, RefreshCw, Video } from 'lucide-react';
 import { STUDENT_ROUTES } from '../../utils/constants';
 import AssessmentPreview from '../../components/lms/AssessmentPreview';
 import StudentQuizView from '../../components/lms/StudentQuizView';
 import ResourcePreview from "../../components/lms/ResourcePreview";
+import AITutorChat from '../../components/ai/AITutorChat';
+import LessonNoteCard from '../../components/ai/LessonNoteCard';
+import LessonWorkspace from '../../components/ai/LessonWorkspace';
+import LessonFABs from '../../components/ai/LessonFABs';
+import LessonBottomSheet from '../../components/ai/LessonBottomSheet';
+import LessonNotesCell from '../../components/ai/LessonNotesCell';
 
 const isNew = (date) => {
   if (!date) return false;
@@ -30,7 +36,11 @@ const Lms = () => {
   const [meetingRoom, setMeetingRoom] = useState(null);
   const [meetings, setMeetings] = useState([]);
   const [selectedCourse, setSelectedCourse] = useState(null);
+  const [activeLessonId, setActiveLessonId] = useState(null);
+  const [activeStudyPlanId, setActiveStudyPlanId] = useState(null);
+  const [lessonView, setLessonView] = useState(null);
   const [feedbackAssessment, setFeedbackAssessment] = useState(null);
+  const [workspaceSheetOpen, setWorkspaceSheetOpen] = useState(false);
 
   const load = async () => {
     if (isDemo) {
@@ -50,6 +60,8 @@ const Lms = () => {
       if (courses.length && !selected) {
         setSelected(courses[0]);
         setOpenModule(courses[0]?.lessons?.[0]?.id || null);
+        setActiveLessonId(courses[0]?.lessons?.[0]?.id || null);
+        setActiveStudyPlanId(courses[0]?._id || null);
       }
       // resume in-progress assessment
       try {
@@ -75,6 +87,13 @@ const Lms = () => {
   };
 
   useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (selectedCourse) {
+      setActiveLessonId(selectedCourse?.lessons?.[0]?._id || null);
+      setActiveStudyPlanId(selectedCourse?._id || null);
+    }
+  }, [selectedCourse]);
 
   if (loading) {
     return (
@@ -194,74 +213,269 @@ const Lms = () => {
 
   if (selectedCourse) {
     const c = selectedCourse;
-    return (
-      <div className="space-y-6 max-w-4xl mx-auto">
-        <button type="button" onClick={() => setSelectedCourse(null)} className="text-sm text-slate-600 hover:text-slate-900">← Back</button>
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-xl font-extrabold text-ink">{c.title}</h2>
-            {isNew(c.createdAt) && <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-rose-600 bg-rose-100 px-2 py-0.5 rounded-md"><Sparkles className="h-3 w-3" />New</span>}
+    const lessons = c.lessons || [];
+
+    // Compute completion + sequential accessibility for every lesson
+    const lessonStatuses = lessons.map((l, idx) => {
+      const linkedAssessment = l.assessmentId ? (data?.assessments || []).find((a) => String(a._id) === String(l.assessmentId)) : null;
+      const sub = linkedAssessment?.submission;
+      const totalPts = linkedAssessment ? (linkedAssessment.questions || []).reduce((s, q) => s + (q.points || 0), 0) : 0;
+      const passed = !linkedAssessment || (!!sub && totalPts > 0 && (sub.totalScore || 0) >= 0.5 * totalPts);
+      const completed = !!linkedAssessment && !!sub && passed;
+      return { lesson: l, index: idx, completed, accessible: true };
+    });
+
+    const accessibleStatuses = lessonStatuses.map((s, idx) => {
+      if (idx === 0) return { ...s, accessible: true };
+      const prev = lessonStatuses[idx - 1];
+      return { ...s, accessible: prev.completed };
+    });
+
+    const completedCount = accessibleStatuses.filter((s) => s.completed).length;
+
+    // ─── Single lesson screen (own screen, sequential) ───
+    if (lessonView !== null) {
+      const current = accessibleStatuses[lessonView];
+      if (!current || !current.accessible) {
+        return (
+          <div className="max-w-4xl mx-auto py-12 text-center">
+            <button
+              type="button"
+              onClick={() => setLessonView(null)}
+              className="text-sm text-slate-600 hover:text-slate-900 mb-6 inline-flex items-center gap-1.5"
+            >
+              ← Back to Course
+            </button>
+            <div className="rounded-2xl border border-slate-200 bg-white p-10 shadow-sm">
+              <p className="text-slate-500">This lesson is not yet accessible. Complete the previous lesson to continue.</p>
+            </div>
           </div>
-          <p className="text-[11px] text-slate-400">{c.className} · {c.subject} · {c.term} {c.academicYear}</p>
-          <p className="text-[12.5px] text-slate-600">{c.description}</p>
-          <div className="space-y-4">
-            {(() => {
-              const lessons = c.lessons || [];
-              let canAccess = true;
-              return lessons.map((l, idx) => {
-                const linkedAssessment = l.assessmentId ? (data?.assessments || []).find((a) => String(a._id) === String(l.assessmentId)) : null;
-                const isLocked = !canAccess;
-                const sub = linkedAssessment?.submission;
-                const totalPts = linkedAssessment ? (linkedAssessment.questions || []).reduce((s, q) => s + (q.points || 0), 0) : 0;
-                const passed = !linkedAssessment || (!!sub && totalPts > 0 && (sub.totalScore || 0) >= 0.5 * totalPts);
-                if (linkedAssessment && !passed) canAccess = false;
-                return (
-                  <div key={idx} className={`rounded-2xl border p-4 space-y-2 ${isLocked ? 'border-slate-200 bg-slate-50 opacity-60' : 'border-slate-100'}`}>
-                    <div className="flex items-center justify-between">
-                      <p className="text-[13px] font-extrabold text-ink">{idx + 1}. {l.title}</p>
-                      {isLocked && <span className="text-[10px] font-bold text-slate-500">Locked</span>}
-                    </div>
-                    {isLocked ? (
-                      <p className="text-xs text-slate-500">Complete the previous assessment with at least 50% to unlock.</p>
-                    ) : (
-                      <>
-                        {l.content && <div className="text-[12.5px] text-slate-700 prose prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: l.content }} />}
-                        {(l.resourceLinks || []).length > 0 && (
-                          <div className="space-y-2">
-                            <p className="text-[11px] font-bold text-slate-500 uppercase">Resources</p>
-                            {(l.resourceLinks || []).map((r, j) => (
-                              <ResourcePreview key={j} resource={r} />
-                            ))}
-                          </div>
-                        )}
-                        {linkedAssessment && (
-                          <div className="pt-2 border-t border-slate-100 space-y-2">
-                            {sub ? (
-                              <div className="flex items-center gap-2 flex-wrap">
-                                <span className={`text-[11.5px] font-bold px-2 py-1 rounded-full ${passed ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}`}>
-                                  {passed ? 'Passed' : 'Failed'}: {sub.totalScore ?? 0}/{totalPts} ({totalPts ? Math.round(((sub.totalScore || 0) / totalPts) * 100) : 0}%)
-                                </span>
-                                {!passed && (
-                                  <button type="button" onClick={() => { setPreviewAssessment(linkedAssessment); setView('preview'); }} className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3 py-1.5 text-[11.5px] font-extrabold text-white hover:bg-rose-700">Retake assessment</button>
-                                )}
-                                {sub.status === 'graded' && (
-                                  <button type="button" onClick={() => { setFeedbackAssessment(linkedAssessment); setView('feedback'); }} className="inline-flex items-center gap-1.5 rounded-xl bg-slate-100 px-3 py-1.5 text-[11.5px] font-extrabold text-slate-700 hover:bg-slate-200">View feedback</button>
-                                )}
-                              </div>
-                            ) : (
-                              <button type="button" onClick={() => { setPreviewAssessment(linkedAssessment); setView('preview'); }} className="inline-flex items-center gap-1.5 rounded-xl bg-brand-700 px-3 py-1.5 text-[11.5px] font-extrabold text-white hover:bg-brand-800">Take assessment: {linkedAssessment.title}</button>
-                            )}
-                            {!passed && sub && <p className="text-xs text-rose-600">You need at least 50% to pass and unlock the next lesson.</p>}
-                          </div>
-                        )}
-                      </>
-                    )}
-                  </div>
-                );
-              });
-            })()}
+        );
+      }
+
+      const linkedAssessment = current.lesson.assessmentId ? (data?.assessments || []).find((a) => String(a._id) === String(current.lesson.assessmentId)) : null;
+      const sub = linkedAssessment?.submission;
+      const totalPts = linkedAssessment ? (linkedAssessment.questions || []).reduce((s, q) => s + (q.points || 0), 0) : 0;
+
+      // ─── Lesson Reader Card (shared by desktop + mobile) ───
+      const renderLessonReader = () => (
+        <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-6 sm:p-8">
+          {/* Header Metadata */}
+          <div className="flex flex-wrap items-center gap-2 mb-3">
+            <span className="bg-emerald-50 text-emerald-800 border border-emerald-200/70 text-[10px] font-bold px-2 py-0.5 rounded-full uppercase">
+              {c.className}
+            </span>
+            <span className="bg-emerald-50 text-emerald-800 border border-emerald-200/70 text-[10px] font-bold px-2 py-0.5 rounded-full uppercase">
+              {c.term}
+            </span>
+          </div>
+          <h1 className="text-2xl font-extrabold text-ink mb-4">{current.lesson.title}</h1>
+
+          {/* Structured Lesson Sections */}
+          {current.lesson.content && (
+            <div className="prose prose-sm max-w-none text-slate-700 mb-6" dangerouslySetInnerHTML={{ __html: current.lesson.content }} />
+          )}
+
+          {/* Resources Footer */}
+          {(current.lesson.resourceLinks || []).length > 0 && (
+            <div className="pt-6 border-t border-slate-100">
+              <p className="text-[11px] font-bold text-slate-500 uppercase mb-3">Resources</p>
+              <div className="space-y-2">
+                {(current.lesson.resourceLinks || []).map((r, j) => (
+                  <ResourcePreview key={j} resource={r} />
+                ))}
+              </div>
+            </div>
+          )}
+
+          {linkedAssessment && (
+            <div className="pt-4 border-t border-slate-100 space-y-2">
+              {sub ? (
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className={`text-[11.5px] font-bold px-2 py-1 rounded-full ${current.completed ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}`}>
+                    {current.completed ? 'Passed' : 'Failed'}: {sub.totalScore ?? 0}/{totalPts} ({totalPts ? Math.round(((sub.totalScore || 0) / totalPts) * 100) : 0}%)
+                  </span>
+                  {!current.completed && (
+                    <button type="button" onClick={() => { setPreviewAssessment(linkedAssessment); setView('preview'); }} className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3 py-1.5 text-[11.5px] font-extrabold text-white hover:bg-rose-700">Retake assessment</button>
+                  )}
+                  {sub.status === 'graded' && current.completed && (
+                    <button type="button" onClick={() => { setFeedbackAssessment(linkedAssessment); setView('feedback'); }} className="inline-flex items-center gap-1.5 rounded-xl bg-slate-100 px-3 py-1.5 text-[11.5px] font-extrabold text-slate-700 hover:bg-slate-200">View feedback</button>
+                  )}
+                </div>
+              ) : (
+                <button type="button" onClick={() => { setPreviewAssessment(linkedAssessment); setView('preview'); }} className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-800 px-3 py-1.5 text-[11.5px] font-extrabold text-white hover:bg-emerald-700">Take assessment: {linkedAssessment.title}</button>
+              )}
+              {!current.completed && sub && <p className="text-[11px] text-rose-600">You need at least 50% to pass and unlock the next lesson.</p>}
+            </div>
+          )}
+
+          {!linkedAssessment && current.completed && (
+            <p className="text-[11px] text-emerald-600 mt-2">Lesson completed.</p>
+          )}
+
+          <div className="mt-6 flex justify-between gap-4">
+            <button
+              type="button"
+              onClick={() => setLessonView(lessonView - 1)}
+              disabled={lessonView === 0}
+              className="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[11.5px] font-extrabold transition-colors ${lessonView === 0 ? 'bg-slate-100 text-slate-400 cursor-not-allowed' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}"
+            >
+              ← Previous
+            </button>
+            <button
+              type="button"
+              onClick={() => setLessonView(lessonView + 1)}
+              disabled={!current.completed || lessonView === lessons.length - 1}
+              className="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[11.5px] font-extrabold transition-colors ${!current.completed || lessonView === lessons.length - 1 ? 'bg-slate-100 text-slate-400 cursor-not-allowed' : 'bg-emerald-800 text-white hover:bg-emerald-700'}"
+            >
+              Next →
+            </button>
           </div>
         </div>
+      );
+
+      return (
+        <div className="max-w-6xl mx-auto space-y-6">
+          {/* Top Navigation Bar */}
+          <div className="flex items-center justify-between">
+            <button
+              type="button"
+              onClick={() => setLessonView(null)}
+              className="text-sm text-slate-600 hover:text-slate-900 inline-flex items-center gap-1.5"
+            >
+              <ChevronLeft className="h-4 w-4" />
+              <span>Back to Course</span>
+            </button>
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-slate-400">Lesson {lessonView + 1} of {lessons.length}</span>
+              <span className="bg-emerald-50 text-emerald-800 border border-emerald-200/70 text-[10px] font-bold px-2.5 py-0.5 rounded-full">
+                {completedCount}/{lessons.length} completed
+              </span>
+            </div>
+          </div>
+
+          {/* Desktop: two-column layout with sticky right sidebar */}
+          <div className="hidden lg:flex gap-6">
+            <div className="flex-1 min-w-0">
+              {renderLessonReader()}
+            </div>
+
+            <aside className="w-full lg:w-[400px] xl:w-[420px] shrink-0">
+              <div className="lg:sticky lg:top-6 h-[640px] lg:h-[calc(100vh-7.5rem)] flex flex-col">
+                <LessonWorkspace
+                  lessonId={current.lesson._id || null}
+                  studyPlanId={c._id || null}
+                  className="flex-1"
+                />
+              </div>
+            </aside>
+          </div>
+
+          {/* Mobile: full-width lesson content */}
+          <div className="lg:hidden">
+            {renderLessonReader()}
+          </div>
+
+          {/* Mobile FABs */}
+          <LessonFABs
+            onNoteOpen={() => setWorkspaceSheetOpen(true)}
+            onAIOpen={() => setWorkspaceSheetOpen(true)}
+          />
+
+          {/* Mobile bottom sheet - unified workspace with tabs */}
+          <LessonBottomSheet
+            isOpen={workspaceSheetOpen}
+            onClose={() => setWorkspaceSheetOpen(false)}
+            title="Lesson Workspace"
+          >
+            <LessonWorkspace
+              lessonId={current.lesson._id || null}
+              studyPlanId={c._id || null}
+            />
+          </LessonBottomSheet>
+        </div>
+      );
+    }
+
+    // ─── Lesson table view ───
+    return (
+      <div className="max-w-6xl mx-auto space-y-6">
+        <div className="flex items-center justify-between">
+          <button type="button" onClick={() => setSelectedCourse(null)} className="text-sm text-slate-600 hover:text-slate-900">← Back</button>
+          <div className="flex items-center gap-3">
+            <span className="text-xs text-slate-400">{completedCount}/{lessons.length} completed</span>
+            <div className="h-1.5 w-32 bg-slate-200 rounded-full overflow-hidden">
+              <div className={`h-full bg-brand-700`} style={{ width: lessons.length ? (completedCount / lessons.length) * 100 : 0 }} />
+            </div>
+          </div>
+        </div>
+
+        <h2 className="text-2xl font-extrabold text-ink tracking-tight">{c.title}</h2>
+        <p className="text-[11px] text-slate-400">{c.className} · {c.subject} · {c.term} {c.academicYear}</p>
+        <p className="text-[12.5px] text-slate-600">{c.description}</p>
+
+        <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+          <table className="w-full text-left">
+            <thead>
+              <tr className="bg-slate-50 border-b border-slate-200">
+                <th className="px-6 py-3 text-[10px] font-bold text-slate-500 uppercase tracking-wider">#</th>
+                <th className="px-6 py-3 text-[10px] font-bold text-slate-500 uppercase tracking-wider">Lesson</th>
+                <th className="px-6 py-3 text-[10px] font-bold text-slate-500 uppercase tracking-wider">Status</th>
+                <th className="px-6 py-3 text-[10px] font-bold text-slate-500 uppercase tracking-wider">Notes</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {accessibleStatuses.map(({ lesson, index, completed, accessible }) => {
+                const linkedAssessment = lesson.assessmentId ? (data?.assessments || []).find((a) => String(a._id) === String(lesson.assessmentId)) : null;
+                const sub = linkedAssessment?.submission;
+                return (
+                  <tr key={index} className="hover:bg-slate-50/50 transition-colors">
+                    <td className="px-6 py-4 text-[11px] font-extrabold text-slate-400">{index + 1}</td>
+                    <td className="px-6 py-4">
+                      {accessible ? (
+                        <button
+                          type="button"
+                          onClick={() => setLessonView(index)}
+                          className="flex items-center gap-2 w-full text-left text-[13px] font-extrabold text-ink hover:text-brand-700 transition-colors"
+                        >
+                          {lesson.title}
+                        </button>
+                      ) : (
+                        <span className="text-[13px] font-extrabold text-slate-400">{lesson.title}</span>
+                      )}
+                    </td>
+                    <td className="px-6 py-4">
+                      {completed ? (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
+                          <CheckCircle2 className="h-3 w-3" /> Completed
+                        </span>
+                      ) : accessible ? (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-brand-700 bg-brand-50 px-2 py-0.5 rounded-full">
+                          Available
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-slate-400 bg-slate-50 px-2 py-0.5 rounded-full">
+                          Locked
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-6 py-4">
+                      {!accessible ? (
+                        <span className="text-[10px] text-slate-400">—</span>
+                      ) : (
+                        <LessonNotesCell lessonId={lesson._id || null} studyPlanId={c._id || null} />
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+
+        {lessons.length === 0 && <p className="text-sm text-slate-500">No lessons available yet.</p>}
+
+        <AITutorChat lessonId={accessibleStatuses[0]?.lesson?._id || null} />
       </div>
     );
   }
@@ -390,6 +604,11 @@ const Lms = () => {
         </div>
       )}
 
+    {/* Floating AI tutor widget — desktop/tablet only; mobile uses FABs */}
+    <div className="hidden sm:flex">
+      <AITutorChat lessonId={activeLessonId || (selectedCourse?.lessons?.[0]?._id || (data?.studyPlans || [])[0]?.lessons?.[0]?.id)} />
+    </div>
+    <LessonNoteCard lessonId={activeLessonId || (selectedCourse?.lessons?.[0]?._id || (data?.studyPlans || [])[0]?.lessons?.[0]?.id)} studyPlanId={activeStudyPlanId || (selectedCourse?._id || (data?.studyPlans || [])[0]?._id)} />
     </div>
   );
 };
