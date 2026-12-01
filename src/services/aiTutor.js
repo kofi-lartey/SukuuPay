@@ -9,7 +9,7 @@ export async function getHistory(lessonId, token) {
   return api.get(path);
 }
 
-export async function ask({ lessonId, question, socraticMode }, token) {
+export async function ask({ lessonId, studyPlanId, question, socraticMode }, token) {
   const path = token ? `/pay/${token}/ai-tutor/ask` : '/ai-tutor/ask';
-  return api.post(path, { lessonId, question, socraticMode });
+  return api.post(path, { lessonId, studyPlanId, question, socraticMode });
 }

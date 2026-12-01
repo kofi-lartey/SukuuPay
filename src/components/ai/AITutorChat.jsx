@@ -4,7 +4,7 @@ import { Send, X, Loader2, RotateCw } from 'lucide-react';
 
 const AI_TUTOR_LOGO = '/sukuupay-logo-120.png';
 
-const AITutorChat = ({ lessonId, inline = false }) => {
+const AITutorChat = ({ lessonId, studyPlanId, inline = false }) => {
   const [open, setOpen] = useState(inline);
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
@@ -40,7 +40,7 @@ const AITutorChat = ({ lessonId, inline = false }) => {
     setMessages((m) => [...m, { role: 'user', content: q }]);
     setLoading(true);
     try {
-      const res = await ask({ lessonId, question: q, socraticMode: socratic });
+      const res = await ask({ lessonId, studyPlanId, question: q, socraticMode: socratic });
       const data = res?.data?.data || res?.data || {};
       setMessages((m) => [...m, { role: 'assistant', content: data.answer || data.response || data.message || '' }]);
     } catch (e) {

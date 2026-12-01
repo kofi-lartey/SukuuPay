@@ -475,7 +475,7 @@ const Lms = () => {
 
         {lessons.length === 0 && <p className="text-sm text-slate-500">No lessons available yet.</p>}
 
-        <AITutorChat lessonId={accessibleStatuses[0]?.lesson?._id || null} />
+        <AITutorChat lessonId={accessibleStatuses[0]?.lesson?._id || null} studyPlanId={c._id || null} />
       </div>
     );
   }
@@ -606,7 +606,7 @@ const Lms = () => {
 
     {/* Floating AI tutor widget — desktop/tablet only; mobile uses FABs */}
     <div className="hidden sm:flex">
-      <AITutorChat lessonId={activeLessonId || (selectedCourse?.lessons?.[0]?._id || (data?.studyPlans || [])[0]?.lessons?.[0]?.id)} />
+      <AITutorChat lessonId={activeLessonId || (selectedCourse?.lessons?.[0]?._id || (data?.studyPlans || [])[0]?.lessons?.[0]?.id)} studyPlanId={activeStudyPlanId || (selectedCourse?._id || (data?.studyPlans || [])[0]?._id)} />
     </div>
     <LessonNoteCard lessonId={activeLessonId || (selectedCourse?.lessons?.[0]?._id || (data?.studyPlans || [])[0]?.lessons?.[0]?.id)} studyPlanId={activeStudyPlanId || (selectedCourse?._id || (data?.studyPlans || [])[0]?._id)} />
     </div>

@@ -108,7 +108,7 @@ const LessonWorkspace = ({ lessonId, studyPlanId, className = '' }) => {
     setMessages((m) => [...m, { role: 'user', content: q }]);
     setAsking(true);
     try {
-      const res = await ask({ lessonId, question: q, socraticMode });
+      const res = await ask({ lessonId, studyPlanId, question: q, socraticMode });
       const data = res?.data?.data || res?.data || {};
       const answer = data.answer || data.response || data.message || '';
       setMessages((m) => [...m, { role: 'assistant', content: answer }]);
