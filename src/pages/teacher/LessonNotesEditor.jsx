@@ -32,6 +32,7 @@ import { useAuth } from '../../context/AuthContext';
 import { TEACHER_ROUTES } from '../../utils/constants';
 
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
+const OBJECT_ID = /^[0-9a-fA-F]{24}$/;
 const PHASES = [
   { key: 'phase1Html', label: 'Starter', duration: '10 mins', resourcesKey: 'phase1Resources' },
   { key: 'phase2Html', label: 'New Learning', duration: '40 mins', resourcesKey: 'phase2Resources' },
@@ -402,26 +403,24 @@ const LessonNotesEditor = () => {
       if (!planOverride) syncContentFromDom();
       const planToSave = planOverride || plan;
       const serial = ++lastSavedSerial.current;
-      let id = planId;
-      if (!id) {
-        id = `draft_${className}_${subjectId}_${Date.now()}`;
-        setPlanId(id);
-        sessionStorage.setItem(draftKey, id);
-        setPlan((current) => ({ ...current, _id: id }));
-      }
+      const id = planId;
       try {
         const payload = {
           teacherId: user ? (user._id || user.id || null) : null,
-          classId: planToSave.classId,
-          subjectId: planToSave.subjectId,
           className: planToSave.className,
+          subjectId: planToSave.subjectId,
           termId: planToSave.termId,
           weekNumber: planToSave.weekNumber,
           status: planToSave.status,
           classSize: planToSave.classSize,
           lessons: planToSave.lessons.filter(Boolean),
         };
-        await saveLessonPlan(id, payload);
+        const saved = await saveLessonPlan(id, payload);
+        if (saved?.data?._id) {
+          setPlanId(saved.data._id);
+          sessionStorage.setItem(draftKey, saved.data._id);
+          setPlan((current) => ({ ...current, _id: saved.data._id }));
+        }
         if (serial === lastSavedSerial.current) {
           toast.success('Saved');
         }
@@ -512,7 +511,7 @@ const LessonNotesEditor = () => {
         console.error('Class size could not be loaded.', error);
       }
 
-      if (stored) {
+      if (stored && OBJECT_ID.test(stored)) {
         setPlanId(stored);
         try {
           const data = await fetchMyLessonPlan(stored);
@@ -817,6 +816,10 @@ const LessonNotesEditor = () => {
 
   const missingFields = () => {
     const missing = [];
+    if (!plan.className) missing.push('Class');
+    if (!plan.subjectId) missing.push('Subject');
+    if (!plan.termId) missing.push('Term');
+    if (!plan.weekNumber) missing.push('Week number');
     plan.lessons.forEach((l, i) => {
       if (!l) return;
       const day = WEEKDAYS[i] || `Lesson ${i + 1}`;
@@ -838,6 +841,10 @@ const LessonNotesEditor = () => {
 
   const handleSubmit = async () => {
     if (locked) return;
+    if (!planId) {
+      toast.error('Save your draft before submitting.');
+      return;
+    }
     const missing = missingFields();
     if (missing.length) {
       toast.error('Missing fields: ' + missing.slice(0, 8).join('; ') + (missing.length > 8 ? ` (+${missing.length - 8} more)` : ''));
@@ -858,6 +865,10 @@ const LessonNotesEditor = () => {
 
   const handleResubmit = async () => {
     if (locked) return;
+    if (!planId) {
+      toast.error('Save your draft before resubmitting.');
+      return;
+    }
     const missing = missingFields();
     if (missing.length) {
       toast.error('Missing fields: ' + missing.slice(0, 8).join('; '));
@@ -877,6 +888,10 @@ const LessonNotesEditor = () => {
   };
 
   const handleWithdraw = async () => {
+    if (!planId) {
+      toast.error('Save your draft before withdrawing.');
+      return;
+    }
     setWithdrawing(true);
     try {
       await withdrawLessonPlan(planId);
@@ -1671,7 +1686,7 @@ const LessonNotesEditor = () => {
               <button
                 type="button"
                 onClick={handleWithdraw}
-                disabled={withdrawing || locked}
+                disabled={!planId || withdrawing || locked}
                 className="rounded-xl border border-[#f0d7d2] bg-white px-4 py-2.5 text-xs font-bold text-[#a84032] transition hover:bg-[#fff1ee] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d9a400] disabled:opacity-60"
               >
                 {withdrawing ? 'Withdrawing…' : 'Withdraw submission'}
@@ -1681,7 +1696,7 @@ const LessonNotesEditor = () => {
               <button
                 type="button"
                 onClick={plan.status === 'RETURNED' ? handleResubmit : handleSubmit}
-                disabled={submitting || locked}
+                disabled={!planId || submitting || locked}
                 className="rounded-xl border border-transparent bg-[#0d6b3b] px-5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#0a522e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d9a400] disabled:opacity-60"
               >
                 {submitting ? (plan.status === 'RETURNED' ? 'Resubmitting…' : 'Submitting…') : plan.status === 'RETURNED' ? 'Resubmit to admin' : 'Submit to admin'}
