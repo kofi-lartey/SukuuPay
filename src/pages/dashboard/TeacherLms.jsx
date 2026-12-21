@@ -7,8 +7,10 @@ import CourseUploadInterface from "../../components/lms/CourseUploadInterface";
 import ResourcePreview from "../../components/lms/ResourcePreview";
 import BulkLmsManager from "../../components/lms/BulkLmsManager";
 import api from "../../services/api";
+import { useToast } from "../../hooks/useToast";
 
 export default function TeacherLms() {
+  const toast = useToast();
   const [view, setView] = useState("hub");
   const [assessments, setAssessments] = useState([]);
   const [submissions, setSubmissions] = useState([]);
@@ -85,7 +87,7 @@ export default function TeacherLms() {
       await api.delete(`/teacher/lms/studyplans/${plan._id}`);
       setStudyPlans((p) => p.filter((x) => x._id !== plan._id));
     } catch (e) {
-      alert(e?.response?.data?.message || "Delete failed");
+      toast.error(e?.response?.data?.message || "Delete failed");
     }
   };
 
@@ -180,7 +182,7 @@ export default function TeacherLms() {
                 <span className="text-sm">{s.studentId?.studentName} — <span className="text-xs text-gray-500">{s.status}{s.status === 'graded' ? ` · ${s.totalScore} / ${(selectedAssessment?.questions || []).reduce((sum, q) => sum + (q.points || 0), 0)}` : ''}</span></span>
                 <div className="flex gap-2">
                   <button onClick={() => { setSelectedSubmission(s._id); setView("grading"); }} className="text-xs text-emerald-700 font-semibold">{s.status === 'graded' ? 'Edit' : 'Open'}</button>
-                  <button onClick={async () => { try { await api.post(`/teacher/lms/submissions/${s._id}/reset`); openGrading(selectedAssessment); } catch (e) { alert("Reassign failed"); } }} className="text-xs text-amber-700 font-semibold">Reassign</button>
+                  <button onClick={async () => { try { await api.post(`/teacher/lms/submissions/${s._id}/reset`); openGrading(selectedAssessment); } catch (e) { toast.error("Reassign failed"); } }} className="text-xs text-amber-700 font-semibold">Reassign</button>
                 </div>
               </li>
             ))}
@@ -279,7 +281,7 @@ export default function TeacherLms() {
                   const r = await api.post("/teacher/lms/meetings", { className: meetingClass, title: meetingTitle || "Live class", startAt: meetingStart || null, endAt: meetingEnd || null });
                   setMeetings((p) => [r.data.data, ...p]);
                   window.open(`https://meet.jit.si/${encodeURIComponent(r.data.data.roomName)}#config.prejoinPageEnabled=false`, '_blank');
-                } catch (e) { alert(e?.response?.data?.message || "Failed"); }
+                } catch (e) { toast.error(e?.response?.data?.message || "Failed"); }
               }} className="mt-2 px-4 py-2 bg-teal-600 text-white rounded-lg text-sm font-semibold">Create & Start</button>
             </div>
             {meetings.length > 0 && (
@@ -291,7 +293,7 @@ export default function TeacherLms() {
                     <span>{m.title} · {m.className}</span>
                     <div className="flex gap-2">
                       <button onClick={() => window.open(`https://meet.jit.si/${encodeURIComponent(m.roomName)}#config.prejoinPageEnabled=false`, '_blank')} className="text-teal-700 font-semibold">Open</button>
-                      <button onClick={async () => { if (!window.confirm("Remove this meeting?")) return; try { await api.delete(`/teacher/lms/meetings/${m._id}`); setMeetings((p) => p.filter((x) => x._id !== m._id)); } catch (e) { alert("Delete failed"); } }} className="text-rose-700 font-semibold">Remove</button>
+                      <button onClick={async () => { if (!window.confirm("Remove this meeting?")) return; try { await api.delete(`/teacher/lms/meetings/${m._id}`); setMeetings((p) => p.filter((x) => x._id !== m._id)); } catch (e) { toast.error("Delete failed"); } }} className="text-rose-700 font-semibold">Remove</button>
                     </div>
                   </li>
                 ))}

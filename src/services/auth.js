@@ -212,6 +212,15 @@ export const changePassword = async (newPassword) => {
   }
 };
 
+export const studentChangePassword = async (currentPassword, newPassword) => {
+  try {
+    const { data } = await api.post('/auth/student/change-password', { currentPassword, newPassword });
+    return data;
+  } catch (error) {
+    throw toError(error, 'Failed to change your password.');
+  }
+};
+
 export const getCurrentUser = async () => {
   const { data } = await api.get('/auth/me');
   return { user: data.user, onboarding: data.onboarding };

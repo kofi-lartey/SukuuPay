@@ -2,6 +2,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import { User, Lock, Bell, Download, Trash2, Camera, Eye, EyeOff, Check, AlertCircle, Hash } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useStudentDashboard } from '../../hooks/useStudentDashboard';
+import { studentChangePassword } from '../../services/auth';
+import { useToast } from '../../hooks/useToast';
 
 const Settings = () => {
   const { user } = useAuth();
@@ -43,11 +45,45 @@ const Settings = () => {
     { key: 'data', label: 'Data', icon: Download },
   ];
 
-  const save = (e) => {
-    e.preventDefault();
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2000);
-  };
+const [pwLoading, setPwLoading] = useState(false);
+const [pwError, setPwError] = useState('');
+const [pwSuccess, setPwSuccess] = useState('');
+
+const save = (e) => {
+  e.preventDefault();
+  setSaved(true);
+  setTimeout(() => setSaved(false), 2000);
+};
+
+const handlePasswordChange = async (e) => {
+  e.preventDefault();
+  setPwError('');
+  setPwSuccess(false);
+
+  if (newPw !== confirmPw) {
+    setPwError('Passwords do not match');
+    return;
+  }
+
+  if (newPw.length < 8) {
+    setPwError('Password must be at least 8 characters');
+    return;
+  }
+
+  setPwLoading(true);
+  try {
+    await studentChangePassword(currentPw, newPw);
+    setPwSuccess(true);
+    setCurrentPw('');
+    setNewPw('');
+    setConfirmPw('');
+    setTimeout(() => setPwSuccess(false), 3000);
+  } catch (err) {
+    setPwError(err.message || 'Failed to change password');
+  } finally {
+    setPwLoading(false);
+  }
+};
 
   const strength = newPw.length >= 8 && /[A-Z]/.test(newPw) && /\d/.test(newPw) ? 'strong' : newPw.length >= 6 ? 'medium' : 'weak';
 
@@ -157,42 +193,49 @@ const Settings = () => {
         </form>
       )}
 
-      {tab === 'security' && (
-        <form onSubmit={save} className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-5">
-          <div>
-            <label className="block text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-1">Current password</label>
-            <div className="relative">
-              <input type={showPw ? 'text' : 'password'} value={currentPw} onChange={(e) => setCurrentPw(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2 text-[12.5px] pr-10" />
-              <button type="button" onClick={() => setShowPw(!showPw)} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400">
-                {showPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              </button>
-            </div>
+{tab === 'security' && (
+  <form onSubmit={handlePasswordChange} className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-5">
+    {pwError && (
+      <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-[12px] font-semibold text-rose-700">
+        {pwError}
+      </div>
+    )}
+    {pwSuccess && (
+      <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-[12px] font-semibold text-emerald-700">
+        Password changed successfully
+      </div>
+    )}
+    <div>
+      <label className="block text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-1">Current password</label>
+      <div className="relative">
+        <input type={showPw ? 'text' : 'password'} value={currentPw} onChange={(e) => setCurrentPw(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2 text-[12.5px] pr-10" required />
+        <button type="button" onClick={() => setShowPw(!showPw)} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400">
+          {showPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+        </button>
+      </div>
+    </div>
+    <div>
+      <label className="block text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-1">New password</label>
+      <input type="password" value={newPw} onChange={(e) => setNewPw(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2 text-[12.5px]" required />
+      {newPw && (
+        <div className="mt-2 flex items-center gap-2">
+          <div className="h-1.5 flex-1 bg-slate-100 rounded-full overflow-hidden">
+            <div className={`h-full rounded-full ${strength === 'strong' ? 'bg-emerald-500 w-full' : strength === 'medium' ? 'bg-amber-500 w-2/3' : 'bg-rose-500 w-1/3'}`} />
           </div>
-          <div>
-            <label className="block text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-1">New password</label>
-            <input type="password" value={newPw} onChange={(e) => setNewPw(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2 text-[12.5px]" />
-            {newPw && (
-              <div className="mt-2 flex items-center gap-2">
-                <div className="h-1.5 flex-1 bg-slate-100 rounded-full overflow-hidden">
-                  <div className={`h-full rounded-full ${strength === 'strong' ? 'bg-emerald-500 w-full' : strength === 'medium' ? 'bg-amber-500 w-2/3' : 'bg-rose-500 w-1/3'}`} />
-                </div>
-                <span className={`text-[10.5px] font-bold ${strength === 'strong' ? 'text-emerald-600' : strength === 'medium' ? 'text-amber-600' : 'text-rose-600'}`}>{strength}</span>
-              </div>
-            )}
-          </div>
-          <div>
-            <label className="block text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-1">Confirm new password</label>
-            <input type="password" value={confirmPw} onChange={(e) => setConfirmPw(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2 text-[12.5px]" />
-            {confirmPw && confirmPw !== newPw && <p className="mt-1 text-[11px] text-rose-600">Passwords do not match</p>}
-          </div>
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-            <p className="text-[12px] font-bold text-ink mb-2">Two-factor authentication</p>
-            <p className="text-[11.5px] text-slate-500 mb-3">Add an extra layer of security to your account.</p>
-            <button type="button" className="rounded-xl bg-slate-100 px-3 py-1.5 text-[12px] font-bold text-slate-700 hover:bg-slate-200">Enable 2FA</button>
-          </div>
-          <button type="submit" className="rounded-xl bg-brand-700 px-4 py-2 text-[12.5px] font-extrabold text-white hover:bg-brand-800">Update password</button>
-        </form>
+          <span className={`text-[10.5px] font-bold ${strength === 'strong' ? 'text-emerald-600' : strength === 'medium' ? 'text-amber-600' : 'text-rose-600'}`}>{strength}</span>
+        </div>
       )}
+    </div>
+    <div>
+      <label className="block text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-1">Confirm new password</label>
+      <input type="password" value={confirmPw} onChange={(e) => setConfirmPw(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2 text-[12.5px]" required />
+      {confirmPw && confirmPw !== newPw && <p className="mt-1 text-[11px] text-rose-600">Passwords do not match</p>}
+    </div>
+    <button type="submit" disabled={pwLoading} className="rounded-xl bg-brand-700 px-4 py-2 text-[12.5px] font-extrabold text-white hover:bg-brand-800 disabled:opacity-50">
+      {pwLoading ? 'Updating...' : 'Update password'}
+    </button>
+  </form>
+)}
 
       {tab === 'preferences' && (
         <form onSubmit={save} className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-5">

@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { CircleAlert, Download, UserPlus } from 'lucide-react';
+import { CircleAlert, Download, UserPlus, ArrowUpRight, RotateCcw, GraduationCap } from 'lucide-react';
 import PageHeader from '../../components/dashboard/PageHeader';
 import ModuleTabs from '../../components/dashboard/ModuleTabs';
+import Modal from '../../components/common/Modal';
 import RosterKpiRow from '../../components/students/RosterKpiRow';
 import RosterFilterBar from '../../components/students/RosterFilterBar';
 import StudentTable from '../../components/students/StudentTable';
@@ -23,15 +24,26 @@ import { useAuth } from '../../context/AuthContext';
 import { getSchool } from '../../services/school';
 import {
   bulkArchiveStudents,
+  bulkPromote,
   bulkRegeneratePayLinks,
+  bulkRepeat,
   bulkSetStatus,
+  bulkTransferSHS,
   bulkUpdateStudents,
+  clearRepeating,
   exportStudents,
+  graduateStudent,
+  markRepeating,
+  promoteStudent,
   regeneratePayLink,
   transferOut,
+  transferToSHS,
 } from '../../services/students';
+import { sendSms, listSmsTemplates, createSmsTemplate } from '../../services/sms';
 import { ROUTES } from '../../utils/constants';
 import { formatCount } from '../../utils/format';
+import QuickPromotionDialog from '../../components/students/promotions/QuickPromotionDialog';
+import TransferSHSDialog from '../../components/students/promotions/TransferSHSDialog';
 
 const TABS = [
   { value: 'roster', label: 'Roster' },
@@ -80,9 +92,26 @@ const Students = () => {
   // The student the transfer-out dialog is open for. Held here rather than
   // inside the dialog so the row action and the dialog are wired once.
   const [transferringOut, setTransferringOut] = useState(null);
+  // The student being promoted individually from a row action.
+  const [promoting, setPromoting] = useState(null);
+  // The student being marked as repeating individually from a row action.
+  const [repeating, setRepeating] = useState(null);
+  // The quick promotion dialog: promote/repeat one or more students, or a class.
+  const [quickPromotionOpen, setQuickPromotionOpen] = useState(false);
+  const [quickPromotionBusy, setQuickPromotionBusy] = useState(false);
+  const [shsTransferOpen, setShsTransferOpen] = useState(false);
+  const [shsTransferBusy, setShsTransferBusy] = useState(false);
   // Set when the class list was reached *via* Add New Student, so saving classes
   // continues straight into the form the user was actually trying to open.
   const [addAfterClasses, setAddAfterClasses] = useState(false);
+  // The message dialog: the body is the school's fee_reminder template, editable
+  // before each send instead of a hardcoded string.
+  const [messageDialogOpen, setMessageDialogOpen] = useState(false);
+  const [messageStudent, setMessageStudent] = useState(null);
+  const [messageBody, setMessageBody] = useState('');
+  const [messageLoading, setMessageLoading] = useState(false);
+  const [messageTemplates, setMessageTemplates] = useState([]);
+  const [templatesLoaded, setTemplatesLoaded] = useState(false);
 
   const { rows, meta, loading, error, filters, setFilter, clearFilters, hasFilters } =
     useStudents(reloadKey);
@@ -110,6 +139,25 @@ const Students = () => {
       active = false;
     };
   }, [user?.schoolId]);
+
+  /** Load the school's SMS templates so the reminder body is editable, not hardcoded. */
+  useEffect(() => {
+    if (!user?.schoolId || templatesLoaded) return;
+    let active = true;
+    listSmsTemplates({ schoolId: user.schoolId })
+      .then((templates) => {
+        if (!active) return;
+        setMessageTemplates(templates);
+        setTemplatesLoaded(true);
+      })
+      .catch(() => {
+        // Templates are optional: the default body below is the fallback.
+        setTemplatesLoaded(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [user?.schoolId, templatesLoaded]);
 
   const classes = useMemo(
     () => school?.academic?.classes || school?.classes || [],
@@ -187,13 +235,61 @@ const Students = () => {
     }
   };
 
-  const onMessage = (student) => {
-    // Honest about state: there is no school-facing send endpoint yet, so this
-    // routes to the module that owns reminders rather than pretending.
-    warning(
-      `Reminders for ${student.studentName} are sent from the SMS Reminders module — the send API is not wired yet.`
-    );
-    setSearchParams({ tab: 'roster' }, { replace: true });
+  const onMessage = async (student) => {
+    const primaryParent = (student.parents || []).find((p) => p.isPrimary) || student.parents?.[0];
+    if (!primaryParent?.phone) {
+      errorToast(`${student.studentName} has no parent phone number on file.`);
+      return;
+    }
+
+    // Use the school's fee_reminder template as the editable starting point,
+    // creating a default one if none exists.
+    const existing = messageTemplates.find((t) => t.category === 'fee_reminder');
+    let body = '';
+    if (existing) {
+      body = existing.body;
+    } else {
+      try {
+        const created = await createSmsTemplate({
+          name: 'Fee Reminder',
+          body: `Dear {parentName}, {studentName} ({studentClass}) owes GHC {balance} for this term at {schoolName}. Pay online: {payLink} or MoMo {momoNumber}. Queries: {schoolPhone}. Thank you.`,
+          category: 'fee_reminder',
+          schoolId: user.schoolId,
+        });
+        body = created.body || created.body_ || '';
+        setMessageTemplates((prev) => [...prev, created]);
+      } catch {
+        body = `Dear {parentName}, {studentName} ({studentClass}) owes GHC {balance} for this term at {schoolName}. Pay online: {payLink} or MoMo {momoNumber}. Queries: {schoolPhone}. Thank you.`;
+      }
+    }
+
+    setMessageStudent(student);
+    setMessageBody(body);
+    setMessageDialogOpen(true);
+  };
+
+  const handleSendMessage = async () => {
+    if (!messageStudent) return;
+    setMessageLoading(true);
+    try {
+      const result = await sendSms(messageStudent._id || messageStudent.id, {
+        body: messageBody,
+        category: 'fee_reminder',
+        recipient: 'primary',
+      });
+      setMessageDialogOpen(false);
+      setMessageBody('');
+      setMessageStudent(null);
+      const msg = result?.data?.message;
+      success(
+        `Reminder sent to ${msg?.toDisplay || (messageStudent.parents?.[0]?.parentName || messageStudent.studentName)} for ${messageStudent.studentName}. ` +
+          `Balance after: ${formatCount(result?.data?.balanceAfter ?? 0)} SMS left.`
+      );
+    } catch (err) {
+      errorToast(err?.message || 'The reminder could not be sent.');
+    } finally {
+      setMessageLoading(false);
+    }
   };
 
   const onRegeneratePayLink = async (student) => {
@@ -278,8 +374,42 @@ const Students = () => {
           refresh();
           return result.result;
         }),
+      bulkPromote: (target) => {
+        let payload;
+        if (target.ids?.length) {
+          payload = { studentIds: target.ids };
+        } else if (target.filter?.class) {
+          payload = { classNames: [target.filter.class] };
+        } else {
+          throw new Error('Promotion requires selected students or a class filter');
+        }
+        return bulkPromote(user.schoolId, payload).then((result) => {
+          if (!result.ok) throw result.error;
+          success(`${formatCount(result.result.summary?.promoted || 0)} students promoted`);
+          selection.clear();
+          refresh();
+          return result.result;
+        });
+      },
+      bulkRepeat: (target) => {
+        let payload;
+        if (target.ids?.length) {
+          payload = { studentIds: target.ids, repeatReason: 'ACADEMIC' };
+        } else if (target.filter?.class) {
+          payload = { classNames: [target.filter.class], repeatReason: 'ACADEMIC' };
+        } else {
+          throw new Error('Repeat requires selected students or a class filter');
+        }
+        return bulkRepeat(user.schoolId, payload).then((result) => {
+          if (!result.ok) throw result.error;
+          success(`${formatCount(result.result.summary?.repeated || 0)} students marked as repeating`);
+          selection.clear();
+          refresh();
+          return result.result;
+        });
+      },
     }),
-    [success, selection, refresh]
+    [success, selection, refresh, user?.schoolId]
   );
 
   const onTransferOut = async (payload) => {
@@ -288,6 +418,74 @@ const Students = () => {
     success(`${student.studentName} transferred out to ${payload.destinationInstitution}`);
     setTransferringOut(null);
     refresh();
+  };
+
+  const onPromote = async (student) => {
+    setPromoting(student);
+    try {
+      await promoteStudent(student._id || student.id, {});
+      success(`${student.studentName} promoted`);
+      setPromoting(null);
+      refresh();
+    } catch (err) {
+      setPromoting(null);
+      errorToast(err.message);
+    }
+  };
+
+  const onMarkRepeating = async (student) => {
+    setRepeating(student);
+    try {
+      await markRepeating(student._id || student.id, { repeatReason: 'ACADEMIC' });
+      success(`${student.studentName} marked as repeating`);
+      setRepeating(null);
+      refresh();
+    } catch (err) {
+      setRepeating(null);
+      errorToast(err.message);
+    }
+  };
+
+  const onClearRepeating = async (student) => {
+    const reason = window.prompt(
+      `Clear the repeat flag for ${student.studentName}?\n\nA reason is required and is recorded in the audit trail.`
+    );
+    if (!reason || reason.trim().length < 3) return;
+    try {
+      await clearRepeating(student._id || student.id, reason.trim());
+      success(`${student.studentName} is no longer marked as repeating`);
+      setRepeating(null);
+      refresh();
+    } catch (err) {
+      errorToast(err.message);
+    }
+  };
+
+  const onGraduate = async (student) => {
+    const graduationDate = window.prompt(
+      `Graduate ${student.studentName}?\n\nEnter graduation date (YYYY-MM-DD) or leave blank for today:`
+    );
+    if (graduationDate === null) return; // user cancelled
+    const date = graduationDate?.trim() ? new Date(graduationDate.trim()) : new Date();
+    if (isNaN(date.getTime())) {
+      errorToast('Invalid date format. Use YYYY-MM-DD.');
+      return;
+    }
+    const type = window.prompt(
+      'Graduation type:\n1. STANDARD\n2. EARLY\n3. HONORARY\n4. DEFERRED\n\nEnter number (1-4) or leave blank for STANDARD:'
+    );
+    const typeMap = { '1': 'STANDARD', '2': 'EARLY', '3': 'HONORARY', '4': 'DEFERRED' };
+    const graduationType = typeMap[type?.trim()] || 'STANDARD';
+    setPromoting(student);
+    try {
+      await graduateStudent(student._id || student.id, { graduationDate: date, graduationType });
+      success(`${student.studentName} graduated`);
+      setPromoting(null);
+      refresh();
+    } catch (err) {
+      setPromoting(null);
+      errorToast(err.message);
+    }
   };
 
   const onBulkError = (err) => {
@@ -414,6 +612,22 @@ const Students = () => {
               <UserPlus className="h-4 w-4" aria-hidden="true" />
               Add New Student
             </button>
+            <button
+              type="button"
+              onClick={() => setQuickPromotionOpen(true)}
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-[13px] font-extrabold text-slate-700 transition-colors hover:bg-slate-50"
+            >
+              <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+              Promote / Repeat
+            </button>
+            <button
+              type="button"
+              onClick={() => setShsTransferOpen(true)}
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-[13px] font-extrabold text-slate-700 transition-colors hover:bg-slate-50"
+            >
+              <GraduationCap className="h-4 w-4" aria-hidden="true" />
+              Transfer to SHS
+            </button>
           </>
         }
       />
@@ -479,6 +693,13 @@ const Students = () => {
         onMessage={onMessage}
         onRegeneratePayLink={onRegeneratePayLink}
         onTransferOut={setTransferringOut}
+        onPromote={onPromote}
+        onMarkRepeating={onMarkRepeating}
+        onClearRepeating={onClearRepeating}
+        onGraduate={onGraduate}
+        classes={classes}
+        promoting={promoting}
+        repeating={repeating}
       />
 
       <BulkActionBar selection={selection} onDone={bulkHandlers} onError={onBulkError} />
@@ -518,6 +739,104 @@ const Students = () => {
         onClose={() => setTransferringOut(null)}
         onConfirm={onTransferOut}
       />
+
+      <QuickPromotionDialog
+        open={quickPromotionOpen}
+        classes={classes}
+        schoolId={user?.schoolId}
+        onClose={() => setQuickPromotionOpen(false)}
+        onConfirm={async (payload) => {
+          setQuickPromotionBusy(true);
+          try {
+            if (payload.action === 'promote') {
+              if (payload.studentIds) {
+                const result = await bulkPromote(schoolId || user.schoolId, { studentIds: payload.studentIds });
+                success(`${result.summary.promoted} students promoted`);
+              } else if (payload.classNames) {
+                const result = await bulkPromote(schoolId || user.schoolId, { classNames: payload.classNames });
+                success(`${result.summary.promoted} students promoted`);
+              }
+            } else if (payload.action === 'repeat') {
+              if (payload.studentIds) {
+                const result = await bulkRepeat(schoolId || user.schoolId, { studentIds: payload.studentIds, repeatReason: payload.repeatReason || 'ACADEMIC' });
+                success(`${result.summary.repeated} students marked as repeating`);
+              } else if (payload.classNames) {
+                const result = await bulkRepeat(schoolId || user.schoolId, { classNames: payload.classNames, repeatReason: payload.repeatReason || 'ACADEMIC' });
+                success(`${result.summary.repeated} students marked as repeating`);
+              }
+            }
+            setQuickPromotionOpen(false);
+            refresh();
+          } catch (err) {
+            errorToast(err.message);
+          } finally {
+            setQuickPromotionBusy(false);
+          }
+        }}
+        busy={quickPromotionBusy}
+      />
+
+      <TransferSHSDialog
+        open={shsTransferOpen}
+        classes={classes}
+        schoolId={user?.schoolId}
+        onClose={() => setShsTransferOpen(false)}
+        onConfirm={async (payload) => {
+          setShsTransferBusy(true);
+          try {
+            if (payload.studentIds) {
+              const result = await bulkTransferSHS(user.schoolId, payload);
+              success(`${result.summary.transferred} students transferred to SHS`);
+            } else if (payload.classNames) {
+              const result = await bulkTransferSHS(user.schoolId, payload);
+              success(`${result.summary.transferred} students transferred to SHS`);
+            }
+            setShsTransferOpen(false);
+            refresh();
+          } catch (err) {
+            errorToast(err.message);
+          } finally {
+            setShsTransferBusy(false);
+          }
+        }}
+        busy={shsTransferBusy}
+      />
+
+      <Modal
+        open={messageDialogOpen}
+        onClose={() => setMessageDialogOpen(false)}
+        title="Send Reminder"
+        description="Edit the message before sending it to the parent."
+        size="lg"
+        footer={
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setMessageDialogOpen(false)}
+              disabled={messageLoading}
+              className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleSendMessage}
+              disabled={messageLoading || !messageBody.trim()}
+              className="rounded-xl bg-brand-700 px-5 py-2 text-sm font-semibold text-white transition hover:bg-brand-800 disabled:opacity-50 disabled:pointer-events-none"
+            >
+              {messageLoading ? 'Sending…' : 'Send'}
+            </button>
+          </div>
+        }
+      >
+        <textarea
+          value={messageBody}
+          onChange={(e) => setMessageBody(e.target.value)}
+          rows={8}
+          placeholder="Dear {parentName}, {studentName} owes GHC {balance}…"
+          className="w-full resize-y rounded-xl border border-slate-200 bg-white p-3 text-[13px] font-medium leading-relaxed text-ink placeholder:font-normal placeholder:text-slate-400 focus:border-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-700/30"
+        />
+      </Modal>
     </>
   );
 };

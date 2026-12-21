@@ -107,11 +107,11 @@ export const FEATURES = {
 };
 
 /** Tier order — higher is richer. Used for inheritance and upgrade paths. */
-export const TIER_ORDER = ['free', 'starter', 'growth'];
+export const TIER_ORDER = ['trial', 'starter', 'growth'];
 
 /** Maps marketing tier names (as published) to the server subscription plans. */
 export const MARKETING_TO_SERVER = {
-  Free: ['trial', 'free'],
+  Trial: ['trial'],
   Starter: ['starter'],
   Growth: ['growth'],
 };
@@ -123,7 +123,8 @@ export const MARKETING_TO_SERVER = {
  * legacy school on the entitlements and billing it was sold.
  */
 export const LEGACY_PLAN_ALIASES = {
-  basic: 'free',
+  basic: 'trial',
+  free: 'trial',
   standard: 'starter',
   premium: 'growth',
   enterprise: 'growth',
@@ -132,7 +133,7 @@ export const LEGACY_PLAN_ALIASES = {
 /**
  * Resolves the tier key for a given server plan value.
  *
- * @param {string} serverPlan - e.g. 'trial', 'free', 'starter', 'growth'
+ * @param {string} serverPlan - e.g. 'trial', 'starter', 'growth'
  * @returns {string | null}
  */
 export const tierKeyForServerPlan = (serverPlan) => {
@@ -147,7 +148,7 @@ export const tierKeyForServerPlan = (serverPlan) => {
   for (const status of STATUSES) {
     if (plan.endsWith(status)) {
       const candidate = plan.slice(0, -status.length);
-      if (['trial', 'free', 'starter', 'growth'].includes(candidate)) {
+      if (['trial', 'starter', 'growth'].includes(candidate)) {
         plan = candidate;
         break;
       }
@@ -161,7 +162,7 @@ export const tierKeyForServerPlan = (serverPlan) => {
   // A bare retired name (e.g. "premium").
   if (LEGACY_PLAN_ALIASES[plan]) plan = LEGACY_PLAN_ALIASES[plan];
   const aliases = {
-    free: ['trial', 'free'],
+    trial: ['trial'],
     starter: ['starter'],
     growth: ['growth'],
   };
@@ -173,20 +174,19 @@ export const tierKeyForServerPlan = (serverPlan) => {
 
 /**
  * Maps server subscription plan values to marketing labels for display.
- * The server uses: trial, free, starter, growth
- * Marketing tiers: Free, Free, Starter, Growth
+ * The server uses: trial, starter, growth
+ * Marketing tiers: Trial, Starter, Growth
  */
 export const getPlanLabel = (plan) => {
   if (!plan) return 'Unknown';
   const labels = {
-    trial: 'Free',
-    free: 'Free',
+    trial: 'Trial',
     starter: 'Starter',
     growth: 'Growth',
   };
   // Strip status suffix if present (e.g., "growthactive" -> "growth")
   const basePlan = tierKeyForServerPlan(plan)
-    ? Object.keys({ trial: 1, free: 1, starter: 1, growth: 1 }).find(
+    ? Object.keys({ trial: 1, starter: 1, growth: 1 }).find(
         (k) => tierKeyForServerPlan(k) === tierKeyForServerPlan(plan)
       )
     : plan;
@@ -207,14 +207,14 @@ export const resolveEntitlements = (school) => {
   // - Each tier's array includes its own features + all features from lower tiers.
   // - The arrays below are flat to avoid conditional ternaries.
   const tierFeatures = {
-    free: [
+    trial: [
       'bulkStudentUpload',
       'momoPayments',
       'smsReminders',
       'pdfReceipts',
     ],
     starter: [
-      // Inherited from free
+      // Inherited from trial
       'bulkStudentUpload',
       'momoPayments',
       'smsReminders',
@@ -242,7 +242,7 @@ export const resolveEntitlements = (school) => {
     ],
   };
 
-  const enabled = new Set(tierFeatures[tierKey] || tierFeatures.free || []);
+  const enabled = new Set(tierFeatures[tierKey] || tierFeatures.trial || []);
 
   // Merge any explicitly enabled per-school feature flags.
   // Check both school.featureFlags (top-level) and school.subscription.featureFlags
@@ -272,7 +272,7 @@ export const hasFeature = (school, featureId) => {
 /**
  * The upgrade path from a tier to the next.
  *
- * @param {string} tierKey - Current tier ('free', 'starter', 'growth')
+ * @param {string} tierKey - Current tier ('trial', 'starter', 'growth')
  * @returns {string | null} Next tier key, or null if already top tier.
  */
 export const nextTier = (tierKey) => {
@@ -296,7 +296,7 @@ export const lockedFeaturesFor = (school) => {
 
   // Features that the next tier adds over the current tier
   const nextTierOnly = {
-    free: ['idCards', 'whatsapp', 'lmsBasic'],
+    trial: ['idCards', 'whatsapp', 'lmsBasic'],
     starter: ['installments', 'arrearsDashboard', 'cashFlowAnalytics', 'lmsQuizzes', 'lmsAnalytics', 'apiAccess'],
     growth: [],
   }[tierKey] || [];

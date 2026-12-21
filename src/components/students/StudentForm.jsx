@@ -196,9 +196,9 @@ const StudentForm = ({ open, onClose, onSaved, classes = [], student = null }) =
           `${saved.studentName || 'The student'} was saved, but ${photoError}. Open the student to retry the photo.`
         );
       }
-    } catch (error) {
-      setFormError(error.message);
-    } finally {
+     } catch (error) {
+       setFormError(error.message || 'That student could not be saved.');
+     } finally {
       setSaving(false);
     }
   };

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { GraduationCap, Plus, Trash2 } from 'lucide-react';
+import { GraduationCap, Plus, Trash2, ArrowUpDown } from 'lucide-react';
 import { FormAlert } from '../common/FormField';
 import Button from '../common/Button';
 import { updateSchoolClasses } from '../../services/school';
@@ -8,18 +8,50 @@ import { updateSchoolClasses } from '../../services/school';
  * The class list a Ghanaian basic-and-JHS school actually runs, offered as
  * one-click presets.
  *
- * Not a default: nothing is pre-selected. A preset that silently pre-fills a
- * class the school does not teach would show up in the roster as an empty
- * filter option, and the graduation guard reads the tail of this list — so a
- * pre-filled list is worse than an empty one. These are shortcuts, and the
- * school chooses.
+ * Each preset now includes gradeLevel and stream metadata for robust promotion logic.
  */
 const PRESETS = {
-  'Basic + JHS': ['Nursery 1', 'Nursery 2', 'Primary 1', 'Primary 2', 'Primary 3', 'Primary 4', 'Primary 5', 'Primary 6', 'JHS 1', 'JHS 2', 'JHS 3'],
-  'Basic only': ['Nursery 1', 'Nursery 2', 'Primary 1', 'Primary 2', 'Primary 3', 'Primary 4', 'Primary 5', 'Primary 6'],
-  'JHS only': ['JHS 1', 'JHS 2', 'JHS 3'],
-  'Primary only': ['Primary 1', 'Primary 2', 'Primary 3', 'Primary 4', 'Primary 5', 'Primary 6'],
-  'SHS only': ['Year 1', 'Year 2', 'Year 3'],
+  'Basic + JHS': [
+    { name: 'Nursery 1', gradeLevel: 0 },
+    { name: 'Nursery 2', gradeLevel: 0 },
+    { name: 'Primary 1', gradeLevel: 1 },
+    { name: 'Primary 2', gradeLevel: 2 },
+    { name: 'Primary 3', gradeLevel: 3 },
+    { name: 'Primary 4', gradeLevel: 4 },
+    { name: 'Primary 5', gradeLevel: 5 },
+    { name: 'Primary 6', gradeLevel: 6 },
+    { name: 'JHS 1', gradeLevel: 7 },
+    { name: 'JHS 2', gradeLevel: 8 },
+    { name: 'JHS 3', gradeLevel: 9 },
+  ],
+  'Basic only': [
+    { name: 'Nursery 1', gradeLevel: 0 },
+    { name: 'Nursery 2', gradeLevel: 0 },
+    { name: 'Primary 1', gradeLevel: 1 },
+    { name: 'Primary 2', gradeLevel: 2 },
+    { name: 'Primary 3', gradeLevel: 3 },
+    { name: 'Primary 4', gradeLevel: 4 },
+    { name: 'Primary 5', gradeLevel: 5 },
+    { name: 'Primary 6', gradeLevel: 6 },
+  ],
+  'JHS only': [
+    { name: 'JHS 1', gradeLevel: 7 },
+    { name: 'JHS 2', gradeLevel: 8 },
+    { name: 'JHS 3', gradeLevel: 9 },
+  ],
+  'Primary only': [
+    { name: 'Primary 1', gradeLevel: 1 },
+    { name: 'Primary 2', gradeLevel: 2 },
+    { name: 'Primary 3', gradeLevel: 3 },
+    { name: 'Primary 4', gradeLevel: 4 },
+    { name: 'Primary 5', gradeLevel: 5 },
+    { name: 'Primary 6', gradeLevel: 6 },
+  ],
+  'SHS only': [
+    { name: 'Year 1', gradeLevel: 10 },
+    { name: 'Year 2', gradeLevel: 11 },
+    { name: 'Year 3', gradeLevel: 12 },
+  ],
 };
 
 /**
@@ -42,6 +74,8 @@ const PRESETS = {
 const ClassListEditor = ({ open, onClose, onSaved, schoolId, classes: initial = [] }) => {
   const [draft, setDraft] = useState(initial);
   const [name, setName] = useState('');
+  const [gradeLevel, setGradeLevel] = useState('');
+  const [stream, setStream] = useState('');
   const [error, setError] = useState(null);
   const [saving, setSaving] = useState(false);
   const [removing, setRemoving] = useState(null);
@@ -51,6 +85,8 @@ const ClassListEditor = ({ open, onClose, onSaved, schoolId, classes: initial = 
     if (!open) return;
     setDraft(initial);
     setName('');
+    setGradeLevel('');
+    setStream('');
     setError(null);
     setRemoving(null);
   }, [open, initial]);
@@ -65,12 +101,21 @@ const ClassListEditor = ({ open, onClose, onSaved, schoolId, classes: initial = 
   const addClass = (value) => {
     const label = String(value ?? name).trim();
     if (!label) return;
-    if (draft.some((c) => c.toLowerCase() === label.toLowerCase())) {
+    if (draft.some((c) => (c.name || c).toLowerCase() === label.toLowerCase())) {
       setError(`"${label}" is already on the list.`);
       return;
     }
-    setDraft((current) => [...current, label]);
+    const newClass = { name: label };
+    if (gradeLevel !== '' && !isNaN(parseInt(gradeLevel))) {
+      newClass.gradeLevel = parseInt(gradeLevel);
+    }
+    if (stream && stream.trim().length === 1) {
+      newClass.stream = stream.trim().toUpperCase();
+    }
+    setDraft((current) => [...current, newClass]);
     setName('');
+    setGradeLevel('');
+    setStream('');
     setError(null);
     inputRef.current?.focus();
   };
@@ -145,11 +190,21 @@ const ClassListEditor = ({ open, onClose, onSaved, schoolId, classes: initial = 
               <ul className="space-y-1.5">
                 {draft.map((c, index) => (
                   <li
-                    key={`${c}-${index}`}
+                    key={`${(c.name || c)}-${index}`}
                     className="flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2"
                   >
                     <GraduationCap className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
-                    <span className="flex-1 text-[13px] font-bold text-ink">{c}</span>
+                    <span className="flex-1 text-[13px] font-bold text-ink">{c.name || c}</span>
+                    {c.gradeLevel !== undefined && (
+                      <span className="px-2 py-0.5 text-[10px] font-bold text-brand-700 bg-brand-50 rounded">
+                        Grade {c.gradeLevel}
+                      </span>
+                    )}
+                    {c.stream && (
+                      <span className="px-2 py-0.5 text-[10px] font-bold text-amber-700 bg-amber-50 rounded">
+                        Stream {c.stream}
+                      </span>
+                    )}
                     {removing === index ? (
                       <span className="flex items-center gap-2">
                         <span className="text-[11px] font-semibold text-slate-500">
@@ -168,7 +223,7 @@ const ClassListEditor = ({ open, onClose, onSaved, schoolId, classes: initial = 
                     ) : (
                       <button
                         type="button"
-                        aria-label={`Remove ${c}`}
+                        aria-label={`Remove ${c.name || c}`}
                         onClick={() => setRemoving(index)}
                         className="rounded p-1 text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600"
                       >
@@ -212,6 +267,23 @@ const ClassListEditor = ({ open, onClose, onSaved, schoolId, classes: initial = 
                 placeholder="Class name"
                 maxLength={50}
                 className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px]/[18px] font-medium text-ink placeholder:font-normal placeholder:text-slate-500 transition-all focus:border-brand-700 focus:outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700/30"
+              />
+              <input
+                type="number"
+                min="0"
+                max="12"
+                value={gradeLevel}
+                onChange={(event) => setGradeLevel(event.target.value)}
+                placeholder="Grade (0-12)"
+                className="w-24 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px]/[18px] font-medium text-ink placeholder:font-normal placeholder:text-slate-500 transition-all focus:border-brand-700 focus:outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700/30"
+              />
+              <input
+                type="text"
+                maxLength="1"
+                value={stream}
+                onChange={(event) => setStream(event.target.value.toUpperCase())}
+                placeholder="Stream (A,B)"
+                className="w-20 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px]/[18px] font-medium text-ink placeholder:font-normal placeholder:text-slate-500 transition-all focus:border-brand-700 focus:outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700/30"
               />
               <Button type="submit" variant="secondary" disabled={!name.trim()}>
                 <Plus className="mr-1 inline h-4 w-4" aria-hidden="true" />

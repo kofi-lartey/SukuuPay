@@ -48,13 +48,13 @@ const MAX_PLATFORM_FEE = 5;
 
 /**
  * Maps server subscription plan values to marketing labels for display.
- * The server uses: trial, free, starter, growth
- * Marketing tiers: Free, Free, Starter, Growth
+ * The server uses: trial, starter, growth
+ * Marketing tiers: Trial, Starter, Growth
  */
 const getPlanLabel = (plan) => {
   const labels = {
-    trial: 'Free',
-    free: 'Free',
+    trial: 'Trial',
+    free: 'Trial',
     starter: 'Starter',
     growth: 'Growth',
   };
@@ -193,7 +193,7 @@ const SchoolSettingsTab = ({ school, record, onSaved }) => {
 /**
  * Auto-populate monthly fee when plan changes, unless the operator has manually
  * edited the fee. The standard fees are defined in PLAN_MONTHLY_FEES (admin.js).
- * - 'trial' and 'free' → 0
+ * - 'trial' → 0
  * - 'starter' → 16500 (Starter: GH₵ 165)
  * - 'growth' → 27500 (Growth: GH₵ 275)
  */

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { getStudentLms, startStudentLmsAssessment, submitStudentLmsAssessment } from '../../services/student';
 import api from '../../services/api';
+import { useToast } from '../../hooks/useToast';
 import { BookOpen, ClipboardList, CheckCircle2, Clock, ChevronRight, ChevronLeft, Calendar, Sparkles, Loader2, AlertCircle, RefreshCw, Video } from 'lucide-react';
 import { STUDENT_ROUTES } from '../../utils/constants';
 import AssessmentPreview from '../../components/lms/AssessmentPreview';
@@ -21,6 +22,7 @@ const isNew = (date) => {
 };
 
 const Lms = () => {
+  const toast = useToast();
   const { user } = useAuth();
   const isDemo = typeof window !== 'undefined' && localStorage.getItem('auth_token') === 'student-demo-token';
   const [data, setData] = useState(null);
@@ -130,7 +132,7 @@ const Lms = () => {
             const res = await startStudentLmsAssessment(a._id);
             const payload = res?.data?.data || res?.data;
             if (payload?.locked) {
-              alert('This assessment has already been submitted.');
+              toast.info('This assessment has already been submitted.');
               setView('home');
               setPreviewAssessment(null);
               load();
@@ -141,7 +143,7 @@ const Lms = () => {
             setView('taking');
             try { localStorage.setItem('lms_taking', JSON.stringify({ assessmentId: a._id, expiresAt: payload?.expiresAt })); } catch {}
           } catch (e) {
-            alert(e?.response?.data?.message || 'Could not start assessment');
+            toast.error(e?.response?.data?.message || 'Could not start assessment');
           }
         }}
       />

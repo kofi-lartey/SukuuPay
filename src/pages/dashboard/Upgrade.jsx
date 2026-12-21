@@ -24,10 +24,10 @@ const GHS = (amount) => `GH₵ ${amount.toLocaleString('en-GH')}`;
 
 /**
  * Map a `PRICING_PLANS` entry to its marketing tier key (starter/growth).
- * Free/trial has no paid tier.
+ * Trial has no paid tier.
  */
 const PLAN_TIER = {
-  Free: null,
+  Trial: null,
   Starter: 'starter',
   Growth: 'growth',
 };
@@ -69,10 +69,10 @@ const Upgrade = () => {
    * Resolve the school's current position from the raw `subscription.plan`
    * value, not from the entitlement resolver.
    *
-   * `subscription.plan` holds the server values: 'trial', 'free', 'starter', 'growth'.
-   * The entitlement resolver folds trial into the free tier (so a trial school gets free features),
+   * `subscription.plan` holds the server values: 'trial', 'starter', 'growth'.
+   * The entitlement resolver folds trial into the base tier (so a trial school gets base features),
    * but for the upgrade decision a trial school must still be offered the paid Starter plan.
-   * So the mapping lives here, and a trial/free school ranks below Starter.
+   * So the mapping lives here, and a trial school ranks below Starter.
    */
   const view = useMemo(() => {
     const raw = String(currentPlan || '').toLowerCase();
@@ -80,7 +80,6 @@ const Upgrade = () => {
     const isTrial = !raw || raw === 'trial' || raw === 'free' || status === 'trial';
 
     const tierForPlan = {
-      free: 'free',
       starter: 'starter',
       growth: 'growth',
     };

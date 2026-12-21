@@ -8,14 +8,16 @@ import { ROUTES } from '../utils/constants';
  * Guard for the school management dashboard.
  *
  * Proactively checks the signed-in school's subscription status before any
- * dashboard module renders. A school whose paid subscription has passed its
- * seven-day grace period is `locked` and is sent to the subscription
- * management page instead of the module they tried to open.
+ * dashboard module renders. A school whose three-month trial has lapsed
+ * (`expired`) or whose paid subscription has passed its seven-day grace period
+ * (`locked`) is sent to the subscription management page instead of the module
+ * they tried to open.
  *
- * The backend's `subscriptionGraceMiddleware` is the real boundary: it
- * answers `403 { code: "SUBSCRIPTION_LOCKED" }` on every school-scoped
- * request. This guard is the client-side mirror that avoids a flash of a
- * rejected module page by redirecting before the first request is made.
+ * The backend's `trialExpiryMiddleware` and `subscriptionGraceMiddleware` are
+ * the real boundary: they answer `403 { code: "TRIAL_EXPIRED" |
+ * "SUBSCRIPTION_LOCKED" }` on every school-scoped request. This guard is the
+ * client-side mirror that avoids a flash of a rejected module page by
+ * redirecting before the first request is made.
  */
 const SubscriptionGuard = () => {
   const { user } = useAuth();
@@ -51,7 +53,7 @@ const SubscriptionGuard = () => {
 
   if (loading) return null;
 
-  if (status === 'locked') {
+  if (status === 'locked' || status === 'expired') {
     return (
       <Navigate
         to={ROUTES.DASHBOARD_SUBSCRIPTION_MANAGE}

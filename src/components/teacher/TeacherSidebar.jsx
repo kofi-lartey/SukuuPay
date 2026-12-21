@@ -7,6 +7,7 @@ import {
   CalendarCheck,
   CalendarRange,
   ClipboardList,
+  FileText,
   LayoutDashboard,
   LogOut,
   UserCog,
@@ -56,6 +57,13 @@ const NAV_ITEMS = [
     to: TEACHER_ROUTES.classes,
     icon: Users,
     description: 'The classes you teach, and who is in them.',
+  },
+  {
+    key: 'lessonNotes',
+    label: 'Lesson Notes',
+    to: TEACHER_ROUTES.lessonNotes,
+    icon: FileText,
+    description: 'Write and submit weekly lesson notes for review.',
   },
   {
     key: 'attendance',

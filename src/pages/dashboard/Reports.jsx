@@ -731,10 +731,10 @@ const Reports = () => {
         });
         setResults((current) => ({ ...current, [report.key]: data }));
         if (openReport !== report.key) setOpenReport(report.key);
-      } catch (error) {
-        toast.error(error.message);
-        setResults((current) => ({ ...current, [report.key]: { error: error.message } }));
-      } finally {
+       } catch (error) {
+         toast.error(error.message || 'That report could not be generated.');
+         setResults((current) => ({ ...current, [report.key]: { error: error.message || 'That report could not be generated.' } }));
+       } finally {
         setBusy(null);
       }
     },
@@ -752,10 +752,10 @@ const Reports = () => {
           params: buildParams(report),
         });
         toast.success(`Downloaded ${result.filename}`);
-      } catch (error) {
-        toast.error(error.message);
-      } finally {
-        setDownloading(null);
+       } catch (error) {
+         toast.error(error.message || 'That report could not be downloaded.');
+       } finally {
+         setDownloading(null);
       }
     },
     [schoolId, buildParams, toast]

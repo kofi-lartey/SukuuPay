@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useParams } from "react-router-dom";
 import api from "../../services/api";
+import { useToast } from "../../hooks/useToast";
 import { BookOpen, ClipboardList, Clock, Sparkles, CheckCircle2, PlayCircle, Video } from "lucide-react";
 import StudyPlanCreator from "../../components/lms/StudyPlanCreator";
 import AssessmentPreview from "../../components/lms/AssessmentPreview";
@@ -13,6 +14,7 @@ const isNew = (date) => {
 };
 
 export default function StudentLms() {
+  const toast = useToast();
   const { token } = useParams();
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
@@ -45,9 +47,9 @@ export default function StudentLms() {
     try {
       const r = await api.post(`/pay/${encodeURIComponent(token)}/lms/assessments/${a._id}/start`, {});
       const payload = r?.data?.data || r?.data;
-      if (payload?.locked) { alert("This assessment has already been submitted."); setView("home"); setPreviewAssessment(null); load(); return; }
+      if (payload?.locked) { toast.info("This assessment has already been submitted."); setView("home"); setPreviewAssessment(null); load(); return; }
       setTaking(a); setExpiresAt(payload?.expiresAt || null); setView("taking");
-    } catch (e) { alert(e?.response?.data?.message || "Could not start"); }
+    } catch (e) { toast.error(e?.response?.data?.message || "Could not start"); }
   }} />;
   if (view === "taking" && taking) return <StudentQuizView assessment={taking} token={token} expiresAt={expiresAt} onDone={() => { setTaking(null); setExpiresAt(null); setView("home"); load(); }} />;
 

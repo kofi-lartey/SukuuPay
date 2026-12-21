@@ -235,6 +235,8 @@ export const TEACHER_ROUTES = {
   recordsFor: (className) => `/teacher/records/${encodeURIComponent(className ?? '')}`,
   schedule: '/teacher/schedule',
   timetables: '/teacher/timetables',
+  lessonNotes: '/teacher/lesson-notes',
+  lessonNotesEditor: (className, subjectId) => `/teacher/lesson-notes/${encodeURIComponent(className ?? '')}/${encodeURIComponent(subjectId ?? '')}`,
   notifications: '/teacher/notifications',
   lms: '/teacher/lms',
   community: '/teacher/community',
@@ -259,6 +261,10 @@ export const ACADEMICS_ROUTES = {
   teacherAssignment: '/dashboard/academics/teacher-assignment',
   teacherAttendance: '/dashboard/academics/teacher-attendance',
   timetables: '/dashboard/academics/timetables',
+  lessonNotesReview: '/dashboard/academics/lesson-notes/review',
+  lessonNotesReviewDetail: (planId) => `/dashboard/academics/lesson-notes/review/${encodeURIComponent(planId ?? '')}`,
+  lessonNotesTerms: '/dashboard/academics/lesson-notes/terms',
+  lessonNotesSubjects: '/dashboard/academics/lesson-notes/subjects',
   reports: '/dashboard/academics/reports',
 };
 
@@ -571,6 +577,13 @@ export const DASHBOARD_NAV = [
         roles: ['school_admin'],
         feature: 'lmsQuizzes',
         description: 'Write the head remark, and publish or unpublish reports.',
+      },
+      {
+        to: ACADEMICS_ROUTES.lessonNotesReview,
+        label: 'Lesson Notes',
+        icon: 'ClipboardCheck',
+        roles: ['school_admin'],
+        description: 'Review, approve, return and comment on submitted lesson notes.',
       },
     ],
   },
@@ -1232,9 +1245,9 @@ export const SMS_SEGMENT_LENGTH = 160;
  *
  * ### `name` does not correspond to `subscription.plan` on the server
  *
- * `schoolModel.js` enumerates `["trial", "free", "starter", "growth"]`. These three marketing tiers 
- * (Free, Starter, Growth) map to the server values as follows:
- * - Free → trial, free
+ * `schoolModel.js` enumerates `["trial", "starter", "growth"]`. These three marketing tiers 
+ * (Trial, Starter, Growth) map to the server values as follows:
+ * - Trial → trial
  * - Starter → starter
  * - Growth → growth
  *
@@ -1246,22 +1259,22 @@ export const SMS_SEGMENT_LENGTH = 160;
  */
 export const PRICING_PLANS = [
   {
-    name: 'Free',
-    maxStudents: 50,
-    capacity: 'Up to 50 students',
-    blurb: 'A 1-week trial to set up your school and explore the platform before committing.',
+    name: 'Trial',
+    maxStudents: 300,
+    capacity: 'Up to 300 students',
+    blurb: 'A three-month trial to set up your school and explore the platform before committing.',
     termly: 0,
     monthly: 0,
-    termNote: 'Free for 7 days — no credit card required',
+    termNote: 'Free for 3 months — no credit card required',
     free: true,
     features: [
       'Bulk student upload (CSV/Excel)',
       'Basic fee tracking & receipts',
-      'Up to 50 students',
+      'Up to 300 students',
       'Email support',
     ],
     cta: {
-      label: 'Start Free Trial',
+      label: 'Start 3-Month Trial',
       to: ROUTES.SIGNUP,
     },
   },

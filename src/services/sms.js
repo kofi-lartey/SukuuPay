@@ -157,6 +157,16 @@ export const cancelSmsJob = async (jobId, reason = '') => {
   }
 };
 
+/** `POST /sms/jobs/:jobId/recover` — reset a stuck processing job to queued. */
+export const recoverSmsJob = async (jobId) => {
+  try {
+    const { data } = await api.post(`/sms/jobs/${jobId}/recover`);
+    return data.data || data;
+  } catch (error) {
+    throw toApiError(error, 'The broadcast could not be recovered.');
+  }
+};
+
 /**
  * `POST /sms/jobs/drain` — run everything currently due.
  *
@@ -304,6 +314,7 @@ export default {
   listSmsJobs,
   getSmsJob,
   cancelSmsJob,
+  recoverSmsJob,
   drainSmsQueue,
   listSmsMessages,
   listSmsTemplates,

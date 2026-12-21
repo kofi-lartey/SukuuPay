@@ -92,7 +92,7 @@ class ErrorBoundary extends React.Component {
               has the `componentStack` from `componentDidCatch`.
             */}
             <p className="mt-2 break-words rounded-lg bg-white/70 px-2.5 py-1.5 font-mono text-[11px] leading-relaxed text-red-700">
-              {String(error?.message || error)}
+              {import.meta.env?.DEV ? String(error?.message || error) : 'An unexpected error occurred.'}
             </p>
 
             <button

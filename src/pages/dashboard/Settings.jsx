@@ -236,6 +236,7 @@ const Settings = () => {
         currentTerm: nextSettings.academic?.currentTerm || '',
         termsPerYear: nextSettings.academic?.termsPerYear ?? 3,
         classes: (nextSettings.academic?.classes || []).join(', '),
+        finalYearClasses: (nextSettings.academic?.finalYearClasses || []).join(', '),
         gradingSystem: nextSettings.academic?.gradingSystem || 'WAEC',
       });
       setNotifications({
@@ -316,8 +317,8 @@ const Settings = () => {
       toast.success('School profile saved.');
       await load();
     } catch (error) {
-      setFormError(error.message);
-      toast.error(error.message);
+      setFormError(error.message || 'That profile could not be saved.');
+      toast.error(error.message || 'That profile could not be saved.');
     } finally {
       setSaving(false);
     }
@@ -347,6 +348,10 @@ const Settings = () => {
     if (!academic.classes.trim()) {
       nextErrors.classes = 'List at least one class — the roster and every report filter read this.';
     }
+    const finalYearClassesForValidation = academic.finalYearClasses || '';
+    if (!finalYearClassesForValidation.trim()) {
+      nextErrors.finalYearClasses = 'Required for graduation — list classes that can graduate (e.g., JHS 3, JHS 3A).';
+    }
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length) return;
 
@@ -358,6 +363,10 @@ const Settings = () => {
     if (!confirmed) return;
 
     const classes = academic.classes
+      .split(',')
+      .map((value) => value.trim())
+      .filter(Boolean);
+    const finalYearClasses = (academic.finalYearClasses || '')
       .split(',')
       .map((value) => value.trim())
       .filter(Boolean);
@@ -375,14 +384,15 @@ const Settings = () => {
       });
       await updateGeneral(schoolId, {
         classes,
+        finalYearClasses,
         gradingSystem: academic.gradingSystem,
         termsPerYear: Number(academic.termsPerYear) || 3,
       });
       toast.success('Academic calendar saved.');
       await load();
     } catch (error) {
-      setFormError(error.message);
-      toast.error(error.message);
+      setFormError(error.message || 'That academic calendar could not be saved.');
+      toast.error(error.message || 'That academic calendar could not be saved.');
     } finally {
       setSaving(false);
     }
@@ -396,8 +406,8 @@ const Settings = () => {
       toast.success('Notification preferences saved.');
       await load();
     } catch (error) {
-      setFormError(error.message);
-      toast.error(error.message);
+      setFormError(error.message || 'Those preferences could not be saved.');
+      toast.error(error.message || 'Those preferences could not be saved.');
     } finally {
       setSaving(false);
     }
@@ -795,6 +805,14 @@ const Settings = () => {
                   error={errors.classes}
                   hint="Comma-separated. The roster and every report filter read this list."
                 />
+                <Field
+                  label="Final-year classes (graduation)"
+                  required
+                  value={academic.finalYearClasses || ''}
+                  onChange={(e) => setAcademic({ ...academic, finalYearClasses: e.target.value })}
+                  error={errors.finalYearClasses}
+                  hint="Comma-separated. Only these classes can graduate (e.g., JHS 3, JHS 3A, JHS 3B). Required for graduation."
+                />
                 <SelectField
                   label="Grading system"
                   value={academic.gradingSystem}
@@ -1029,8 +1047,8 @@ const Settings = () => {
                                 await uploadVerificationDocument(schoolId, type, file);
                                 toast.success('Document uploaded for review.');
                                 await load();
-                              } catch (err) {
-                                toast.error(err.message);
+                               } catch (err) {
+                                 toast.error(err.message || 'That document could not be uploaded.');
                               } finally {
                                 setSaving(false);
                               }
@@ -1138,8 +1156,8 @@ const Settings = () => {
                        toast.success('Password updated.');
                        setNewPassword('');
                        setConfirmPassword('');
-                     } catch (error) {
-                       toast.error(error.message);
+                      } catch (error) {
+                        toast.error(error.message || 'Your password could not be changed.');
                      }
                    }}
                    className="inline-flex items-center gap-2 rounded-xl bg-brand-700 px-4 py-2.5 text-sm font-extrabold text-white shadow-lift transition-colors hover:bg-brand-800 disabled:opacity-50"

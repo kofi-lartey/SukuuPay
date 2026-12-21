@@ -129,7 +129,7 @@ const Pricing = () => {
                 <div className="mb-6 border-b border-slate-100 pb-6">
                   {plan.free ? (
                     <div className="flex items-baseline gap-1">
-                      <span className="font-display text-4xl font-extrabold text-ink">Free</span>
+                      <span className="font-display text-4xl font-extrabold text-ink">Trial</span>
                     </div>
                   ) : (
                     <div className="flex items-baseline gap-1">

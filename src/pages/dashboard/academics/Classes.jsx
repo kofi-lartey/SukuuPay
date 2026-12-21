@@ -14,24 +14,24 @@ import { formatCount } from '../../../utils/format';
 import { ACADEMICS_ROUTES } from '../../../utils/constants';
 
 const CreateClassDialog = ({ open, onClose, onCreated }) => {
-  const { success, error: toastError } = useToast();
+  const toast = useToast();
   const [name, setName] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   const onCreate = async () => {
     const trimmed = name.trim();
     if (trimmed.length < 2) {
-      toastError('A class name needs at least two characters.');
+      toast.error('A class name needs at least two characters.');
       return;
     }
     setSubmitting(true);
     try {
       await createClass({ className: trimmed });
-      success(`Class “${trimmed}” created.`);
+      toast.success(`Class “${trimmed}” created.`);
       onCreated?.();
       onClose();
     } catch (e) {
-      toastError(e.message);
+      toast.error(e.message);
     } finally {
       setSubmitting(false);
     }
@@ -94,9 +94,9 @@ const Classes = () => {
     try {
       await archiveClass(className);
       refetch();
-    } catch (e) {
-      alert(e.message);
-    }
+     } catch (e) {
+       toast.error(e.message || 'That class could not be archived.');
+     }
   };
 
   return (

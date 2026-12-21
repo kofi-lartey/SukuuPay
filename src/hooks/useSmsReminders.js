@@ -11,6 +11,7 @@ import {
   updateSmsTemplate,
   deleteSmsTemplate,
   cancelSmsJob,
+  recoverSmsJob,
   renderBodyLocally,
   countSegments,
   extractTokens,
@@ -86,6 +87,8 @@ export const SMS_TOKENS = [
   { token: 'schoolName', label: 'School name', sample: 'Prampram Basic School' },
   { token: 'payLink', label: 'Payment link', sample: 'sukuupay.com/pay/STU-8F3K9D2L' },
   { token: 'term', label: 'Term', sample: 'Term 1' },
+  { token: 'momoNumber', label: 'MoMo Number', sample: '024 400 0000' },
+  { token: 'schoolPhone', label: 'School Phone', sample: '030 290 1234' },
 ];
 
 /** The audience rules, in the order the picker lists them. */
@@ -186,7 +189,7 @@ export const useSmsReminders = (reloadKey = 0) => {
     () => ({
       status: searchParams.get('status') || 'all',
       category: searchParams.get('category') || 'all',
-      search: searchParams.get('q') || '',
+      search: searchParams.get('q') || undefined,
       page: Number(searchParams.get('page')) || 1,
       perPage: Number(searchParams.get('perPage')) || 20,
     }),
@@ -619,7 +622,7 @@ export const useSmsReminders = (reloadKey = 0) => {
         audience,
         body,
         category,
-        templateId: templateId || undefined,
+        ...(body ? {} : { templateId: templateId || undefined }),
         scheduledAt: scheduledAt || undefined,
         confirmBroadcast: audienceType === 'all' ? true : undefined,
       });
@@ -648,6 +651,25 @@ export const useSmsReminders = (reloadKey = 0) => {
       setActionError(null);
       try {
         await cancelSmsJob(jobId);
+        await loadHistory();
+        const refreshed = await getSmsCredits(schoolId);
+        setCredits(refreshed);
+      } catch (error) {
+        setActionError(error);
+        throw error;
+      } finally {
+        setBusyJobId(null);
+      }
+    },
+    [schoolId, loadHistory]
+  );
+
+  const recoverJob = useCallback(
+    async (jobId) => {
+      setBusyJobId(jobId);
+      setActionError(null);
+      try {
+        await recoverSmsJob(jobId);
         await loadHistory();
         const refreshed = await getSmsCredits(schoolId);
         setCredits(refreshed);
@@ -778,6 +800,7 @@ export const useSmsReminders = (reloadKey = 0) => {
     sendResult,
     resetComposer,
     cancelJob,
+    recoverJob,
     busyJobId,
     actionError,
 

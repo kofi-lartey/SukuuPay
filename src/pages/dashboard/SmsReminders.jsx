@@ -364,6 +364,7 @@ const SmsReminders = () => {
           balance={sms.balance ?? 0}
           ratePes={sms.credits?.ratePes ?? 12}
           onCancelJob={sms.cancelJob}
+          onRecoverJob={sms.recoverJob}
           busyJobId={sms.busyJobId}
         />
       )}

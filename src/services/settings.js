@@ -67,9 +67,9 @@ export const updateProfile = async (schoolId, patch) => {
  * Branding and academic extras that only settings accepts.
  *
  * `brandColor`, `motto`, `yearFounded`, `website`, `gpsAddress`, `classes`,
- * `termsPerYear`, `gradingSystem`. This is where the class list is written — it
- * is the field the Students roster's class selector reads, so an edit here
- * changes what every other module's dropdown offers.
+ * `termsPerYear`, `gradingSystem` and `finalYearClasses`. This is where the
+ * class lists are written — the roster reads `classes`, while graduation uses
+ * `finalYearClasses`.
  */
 export const updateGeneral = async (schoolId, patch) => {
   try {

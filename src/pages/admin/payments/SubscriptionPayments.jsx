@@ -164,7 +164,7 @@ const SubscriptionPayments = () => {
 
         <p className="mt-6 text-[12px] text-slate-400">
           Approving a payment activates the school's subscription immediately. The
-          school is then taken off the 7-day free trial and onto the selected paid
+          school is then taken off the 3-month free trial and onto the selected paid
           tier.
         </p>
       </div>

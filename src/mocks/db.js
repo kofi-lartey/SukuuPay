@@ -227,6 +227,7 @@ function buildWorld({
       currentYear: ACADEMIC_YEAR,
       termsPerYear: 3,
       classes,
+      finalYearClasses: [],
       gradingSystem: 'WAEC',
     },
     notifications: { email: true, sms: true, inApp: true, whatsapp: true },

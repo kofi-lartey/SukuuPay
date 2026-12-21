@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   Archive,
+  ArrowUpRight,
   Ban,
   CirclePlay,
   Link,
@@ -103,6 +104,12 @@ const BulkActionBar = ({ selection, onDone, onError }) => {
           </BulkButton>
           <BulkButton icon={Archive} danger onClick={() => setDialog('archive')}>
             Archive
+          </BulkButton>
+          <BulkButton icon={ArrowUpRight} onClick={() => setDialog('promote')}>
+            Promote
+          </BulkButton>
+          <BulkButton icon={RotateCcw} onClick={() => setDialog('repeat')}>
+            Repeat
           </BulkButton>
         </div>
       </div>
@@ -313,6 +320,64 @@ const BulkActionBar = ({ selection, onDone, onError }) => {
           Every existing link for these students stops working immediately. Use this when a link
           has been shared outside the school, not as a routine action.
         </p>
+      </Modal>
+
+      {/* ── Bulk promote ── */}
+      <Modal
+        open={dialog === 'promote'}
+        onClose={close}
+        title={`Promote ${scopeLabel}?`}
+        description="Moves each selected student to the next class. Students already marked as repeating are skipped."
+        footer={
+          <>
+            <Button variant="secondary" onClick={close}>
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              disabled={busy}
+              onClick={() => run(() => onDone.bulkPromote(selection.target))}
+            >
+              <ArrowUpRight className="mr-1.5 h-4 w-4" aria-hidden="true" />
+              Promote{' '}
+              {selection.allMatching ? 'all filtered' : `${formatCount(selection.selected.size)} students`}
+            </Button>
+          </>
+        }
+      >
+        <FormAlert tone="info">
+          Repeating students are not promoted. The response lists anyone skipped or that could not be
+          processed.
+        </FormAlert>
+      </Modal>
+
+      {/* ── Bulk repeat ── */}
+      <Modal
+        open={dialog === 'repeat'}
+        onClose={close}
+        title={`Mark ${scopeLabel} as repeating?`}
+        description="Holds each selected student back from promotion. A student can repeat a class at most once."
+        footer={
+          <>
+            <Button variant="secondary" onClick={close}>
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              disabled={busy}
+              onClick={() => run(() => onDone.bulkRepeat(selection.target))}
+            >
+              <RotateCcw className="mr-1.5 h-4 w-4" aria-hidden="true" />
+              Mark Repeating{' '}
+              {selection.allMatching ? 'all filtered' : `${formatCount(selection.selected.size)} students`}
+            </Button>
+          </>
+        }
+      >
+        <FormAlert tone="warning">
+          A repeat flag can only be cleared later with a written reason recorded in the audit trail.
+          Students already marked as repeating are skipped.
+        </FormAlert>
       </Modal>
     </>
   );

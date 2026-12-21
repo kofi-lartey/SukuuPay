@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
+import { LoaderCircle } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
 import AppChrome from './components/layout/AppChrome';
@@ -126,7 +127,13 @@ import CompileReports from './pages/teacher/CompileReports';
 import TeacherNotifications from './pages/teacher/TeacherNotifications';
 import TeacherSchedule from './pages/teacher/TeacherSchedule';
 import TeacherTimetables from './pages/teacher/Timetables';
+import TeacherLessonNotes from './pages/teacher/LessonNotes';
+import TeacherLessonNotesEditor from './pages/teacher/LessonNotesEditor';
 import TeacherProfile from './pages/teacher/TeacherProfile';
+import LessonNotesReview from './pages/admin/LessonNotesReview';
+import LessonNotesReviewDetail from './pages/admin/LessonNotesReviewDetail';
+import LessonNotesTerms from './pages/admin/LessonNotesTerms';
+import LessonNotesSubjects from './pages/admin/LessonNotesSubjects';
 import StudentOverview from './pages/student/Dashboard';
 import StudentProfile from './pages/student/Profile';
 import StudentGrades from './pages/student/Grades';
@@ -146,10 +153,16 @@ import { CommunityProvider } from './context/CommunityContext';
 import NotFound from './pages/NotFound';
 import CommunityGuard from './routes/CommunityGuard';
 
-const TeacherSpinner = () => (
+const LazySpinner = () => (
   <div className="flex min-h-screen items-center justify-center">
     <span className="text-[13px] font-semibold text-slate-400">Loading…</span>
   </div>
+);
+
+const withSuspense = (Component) => (props) => (
+  <Suspense fallback={<LazySpinner />}>
+    <Component {...props} />
+  </Suspense>
 );
 
 /**
@@ -176,7 +189,11 @@ const TeacherGuard = () => {
   const { user, loading } = useAuth();
   const location = useLocation();
 
-  if (loading) return <TeacherSpinner />;
+  if (loading) return (
+    <div className="flex min-h-screen items-center justify-center">
+      <LoaderCircle className="h-10 w-10 animate-spin text-[#0d6b3b]" aria-label="Loading" />
+    </div>
+  );
 
   if (!user) {
     return <Navigate to={ROUTES.LOGIN} state={{ from: location }} replace />;
@@ -355,6 +372,13 @@ function App() {
                     />
                     <Route path="teacher-attendance" element={<TeacherAttendance />} />
                     <Route path={ACADEMICS_ROUTES.timetables} element={<Timetables />} />
+                    <Route path="lesson-notes">
+                      <Route index element={<LessonNotesReview />} />
+                      <Route path="review" element={<LessonNotesReview />} />
+                      <Route path="review/:planId" element={<LessonNotesReviewDetail />} />
+                      <Route path="terms" element={<LessonNotesTerms />} />
+                      <Route path="subjects" element={<LessonNotesSubjects />} />
+                    </Route>
                   </Route>
                   <Route path="*" element={<NotFound variant="app" />} />
                 </Route>
@@ -500,6 +524,8 @@ function App() {
                 <Route path="records/:className" element={<CompileReports />} />
                 <Route path="schedule" element={<TeacherSchedule />} />
                 <Route path="timetables" element={<TeacherTimetables />} />
+                <Route path="lesson-notes" element={<TeacherLessonNotes />} />
+                <Route path="lesson-notes/:className/:subjectId" element={<TeacherLessonNotesEditor />} />
                 <Route path="notifications" element={<TeacherNotifications />} />
                 <Route path="lms" element={<TeacherLms />} />
                 <Route path="profile" element={<TeacherProfile />} />

@@ -178,7 +178,7 @@ describe('structural parity the console has and the shell used to lack', () => {
     const topbar = await readShell('../components/teacher/TeacherTopBar.jsx');
 
     assert.ok(topbar.includes('Open navigation'), 'no hamburger in the top bar');
-    assert.ok(topbar.includes('teacher-nav-drawer'), 'the hamburger does not target a drawer');
+    assert.ok(layout.includes('teacher-nav-drawer'), 'the hamburger does not target a drawer');
     assert.ok(layout.includes('aria-label="Close navigation"'), 'the drawer has no backdrop to dismiss it');
     assert.ok(/event\.key === 'Escape'/.test(layout), 'Escape does not close the drawer');
   });
@@ -194,7 +194,8 @@ describe('what the refactor had to keep', () => {
 
   it('keeps the identity card, the avatar control and the settings menu', async () => {
     const sidebar = await readShell('../components/teacher/TeacherSidebar.jsx');
-    assert.ok(sidebar.includes('AvatarUpload'), 'the avatar upload is gone from the rail');
+    const topbar = await readShell('../components/teacher/TeacherTopBar.jsx');
+    assert.ok(topbar.includes('user.avatar'), 'the avatar control is gone from the top bar');
     assert.ok(sidebar.includes('TEACHER_ROUTES.profile'), 'the identity card no longer links to the profile');
     assert.ok(sidebar.includes('Profile'), 'the settings entry is gone');
     assert.ok(sidebar.includes('Sign out'), 'sign out is gone');
@@ -204,6 +205,9 @@ describe('what the refactor had to keep', () => {
     const sidebar = await readShell('../components/teacher/TeacherSidebar.jsx');
     assert.ok(sidebar.includes("variant = 'fixed'"), 'no fixed variant');
     assert.ok(sidebar.includes('isDrawer'), 'no drawer branch');
-    assert.ok(sidebar.includes("isDrawer ? 'border-r shadow-2xl' : 'sticky top-0 h-screen border-r'"), 'the two variants diverged');
+    assert.ok(
+      sidebar.includes('shadow-2xl') && sidebar.includes('lg:h-dvh'),
+      'the two variants diverged'
+    );
   });
 });

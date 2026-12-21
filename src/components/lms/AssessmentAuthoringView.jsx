@@ -2,9 +2,11 @@ import React, { useState, useEffect, useRef } from "react";
 import Papa from "papaparse";
 import { Plus, Send, Trash2, ArrowLeft } from "lucide-react";
 import api from "../../services/api";
+import { useToast } from "../../hooks/useToast";
 import LmsBulkToolbar from "./LmsBulkToolbar";
 
 export default function AssessmentAuthoringView({ assessment, onDone, onBack }) {
+  const toast = useToast();
   const [form, setForm] = useState({ title: "", className: "", subject: "", dueDate: "", durationMinutes: "", instructions: "", attachedToLesson: false });
   const [questions, setQuestions] = useState([]);
   const [importedPreview, setImportedPreview] = useState(null);
@@ -91,10 +93,10 @@ export default function AssessmentAuthoringView({ assessment, onDone, onBack }) 
       } else {
         await api.post("/teacher/lms/assessments", { ...form, durationMinutes: form.durationMinutes ? Number(form.durationMinutes) : 0, questions, status: "draft" });
       }
-      alert("Draft saved");
+      toast.success("Draft saved");
       if (onDone) onDone();
     } catch (e) {
-      alert("Save draft failed: " + (e?.response?.data?.message || e.message));
+      toast.error(`Save draft failed: ${e?.response?.data?.message || e.message}`);
     }
   };
   const publish = async () => {
@@ -104,10 +106,10 @@ export default function AssessmentAuthoringView({ assessment, onDone, onBack }) 
       } else {
         await api.post("/teacher/lms/assessments", { ...form, durationMinutes: form.durationMinutes ? Number(form.durationMinutes) : 0, questions, status: "published", attachedToLesson: false });
       }
-      alert("Published");
+      toast.success("Published");
       if (onDone) onDone();
     } catch (e) {
-      alert("Publish failed: " + (e?.response?.data?.message || e.message));
+      toast.error(`Publish failed: ${e?.response?.data?.message || e.message}`);
     }
   };
   const publishToLesson = async () => {
@@ -117,10 +119,10 @@ export default function AssessmentAuthoringView({ assessment, onDone, onBack }) 
       } else {
         await api.post("/teacher/lms/assessments", { ...form, durationMinutes: form.durationMinutes ? Number(form.durationMinutes) : 0, questions, status: "published", attachedToLesson: true });
       }
-      alert("Published to lesson");
+      toast.success("Published to lesson");
       if (onDone) onDone();
     } catch (e) {
-      alert("Publish failed: " + (e?.response?.data?.message || e.message));
+      toast.error(`Publish failed: ${e?.response?.data?.message || e.message}`);
     }
   };
 

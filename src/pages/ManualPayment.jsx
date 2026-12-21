@@ -65,7 +65,7 @@ const ManualPayment = () => {
       <div className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 shadow-soft text-center">
         <h3 className="text-base font-extrabold text-ink mb-2">Create an account first</h3>
         <p className="mb-4 text-slate-500">
-          You will get a 7-day free trial. After that, your school is locked
+          You will get a 3-month free trial. After that, your school is locked
           until you complete a paid manual payment here and an administrator
           approves it.
         </p>
@@ -147,7 +147,7 @@ as the payment narration when you send Mobile Money to{' '}
       <div className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 shadow-soft text-center">
         <p className="text-slate-500 mb-6">
           Select a plan below, then pay via Mobile Money. Your school stays on
-          the 7-day free trial until the payment is approved by an administrator.
+          the 3-month free trial until the payment is approved by an administrator.
         </p>
 
         <button

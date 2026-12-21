@@ -4,6 +4,7 @@ import PinProtectedAction from '../../components/parent/portal/PinProtectedActio
 import PinInput from '../../components/parent/portal/PinInput';
 import PinVerificationModal from '../../components/parent/portal/PinVerificationModal';
 import { verifyPin as verifyPinApi } from '../../services/parent/portal';
+import { useToast } from '../../hooks/useToast';
 
 /**
  * PIN Verification Demo Page
@@ -12,6 +13,7 @@ import { verifyPin as verifyPinApi } from '../../services/parent/portal';
  * This page can be accessed at /pay/:token/pin-demo
  */
 const PinDemo = () => {
+  const toast = useToast();
   const { token, student } = useParentPay();
   const [pinVerified, setPinVerified] = useState(false);
   const [pinError, setPinError] = useState(null);
@@ -39,7 +41,7 @@ const PinDemo = () => {
   const handleProtectedAction = async () => {
     // This would be your sensitive action (e.g., initiate payment)
     await new Promise((resolve) => setTimeout(resolve, 1000));
-    alert('Protected action executed successfully!');
+    toast.success('Protected action executed successfully!');
     setLastResult({ action: 'protected-action', timestamp: new Date().toISOString() });
   };
 

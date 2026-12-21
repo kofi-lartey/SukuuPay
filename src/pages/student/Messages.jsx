@@ -2,8 +2,10 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { MessageSquare, Send, Users, Paperclip, Loader2 } from 'lucide-react';
 import AudioRecorder from '../../components/parent/AudioRecorder';
 import { getStudentTeachers, getStudentTeacherMessages, sendStudentTeacherMessage, editStudentTeacherMessage, deleteStudentTeacherMessage } from '../../services/student';
+import { useToast } from '../../hooks/useToast';
 
 const StudentMessages = () => {
+  const toast = useToast();
   const [teachers, setTeachers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -41,7 +43,7 @@ const StudentMessages = () => {
       await deleteStudentTeacherMessage(messageId);
       await loadThread(teacherId);
     } catch (e) {
-      alert(e?.message || 'Could not delete');
+      toast.error(e?.message || 'Could not delete');
     }
   };
 
@@ -52,7 +54,7 @@ const StudentMessages = () => {
       setEditText('');
       await loadThread(teacherId);
     } catch (e) {
-      alert(e?.message || 'Could not edit');
+      toast.error(e?.message || 'Could not edit');
     }
   };
 
@@ -90,7 +92,7 @@ const StudentMessages = () => {
       setFile(null);
       await loadThread(teacherId);
     } catch (e) {
-      alert(e?.message || 'Could not send');
+      toast.error(e?.message || 'Could not send');
     } finally {
       setSending(false);
     }

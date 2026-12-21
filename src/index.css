@@ -1,3 +1,5 @@
+@import url('https://fonts.googleapis.com/css2?family=Bitter:wght@600;700&family=Public+Sans:wght@400;500;600;700&display=swap');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -19,6 +21,25 @@
 }
 
 @layer utilities {
+  :root {
+    --lesson-notes-bg: #f5f2ec;
+    --lesson-notes-surface: #ffffff;
+    --lesson-notes-ink: #1c2420;
+    --lesson-notes-muted: #5b655e;
+    --lesson-notes-line: #d8d2c6;
+    --lesson-notes-green: #0d6b3b;
+    --lesson-notes-green-ink: #ffffff;
+    --lesson-notes-gold: #d9a400;
+    --lesson-notes-peach: #fde8da;
+    --lesson-notes-red: #b3321f;
+    --lesson-notes-blue: #2f55b5;
+    --lesson-notes-ok-bg: #dcf1e4;
+    --lesson-notes-warn-bg: #fcefc4;
+    --lesson-notes-bad-bg: #f8dad3;
+    --lesson-notes-info-bg: #e0e8fa;
+    --lesson-notes-grey-bg: #eae6de;
+  }
+
   .text-balance {
     text-wrap: balance;
   }

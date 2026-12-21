@@ -333,6 +333,17 @@ export const bulkPromote = async (schoolId, payload) => {
   }
 };
 
+export const bulkRepeat = async (schoolId, payload) => {
+  try {
+    const { data } = await api.post(`/students/bulk-repeat/${schoolId}`, payload, {
+      timeout: 60000,
+    });
+    return data?.data || null;
+  } catch (error) {
+    throw toApiError(error, 'The bulk repeat could not be completed.');
+  }
+};
+
 export const markRepeating = async (id, payload) => {
   try {
     const { data } = await api.post(`/students/${encodeURIComponent(id)}/repeat`, payload);
@@ -377,6 +388,26 @@ export const transferOut = async (id, payload) => {
     return data?.data || null;
   } catch (error) {
     throw toApiError(error, 'The transfer could not be recorded.');
+  }
+};
+
+export const transferToSHS = async (id, payload) => {
+  try {
+    const { data } = await api.post(`/students/${encodeURIComponent(id)}/transfer-shs`, payload);
+    return data?.data || null;
+  } catch (error) {
+    throw toApiError(error, 'The SHS transfer could not be completed.');
+  }
+};
+
+export const bulkTransferSHS = async (schoolId, payload) => {
+  try {
+    const { data } = await api.post(`/students/bulk-transfer-shs/${schoolId}`, payload, {
+      timeout: 60000,
+    });
+    return data?.data || null;
+  } catch (error) {
+    throw toApiError(error, 'The bulk SHS transfer could not be completed.');
   }
 };
 

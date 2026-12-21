@@ -2,11 +2,14 @@ import React from 'react';
 import {
   ArrowDown,
   ArrowUp,
+  ArrowUpRight,
   ChevronRight,
   CreditCard,
+  GraduationCap,
   LogOut,
   MessageSquare,
   PencilLine,
+  RotateCcw,
   Search,
 } from 'lucide-react';
 import Card from '../dashboard/ui/Card';
@@ -62,6 +65,13 @@ const StudentTable = ({
   onMessage,
   onRegeneratePayLink,
   onTransferOut,
+  onPromote,
+  onMarkRepeating,
+  onClearRepeating,
+  onGraduate,
+  classes,
+  promoting,
+  repeating,
 }) => {
   const toggleSort = (key) => {
     if (!key) return;
@@ -288,6 +298,69 @@ const StudentTable = ({
                               className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-brand-700"
                             >
                               <LogOut className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                          )}
+                          {onPromote && (
+                            <>
+                              {classes && classes.length > 0 && classes[classes.length - 1] === student.studentClass ? (
+                                onGraduate && (
+                                  <button
+                                    type="button"
+                                    onClick={() => onGraduate(student)}
+                                    disabled={promoting?._id === student._id}
+                                    aria-label={`Graduate ${student.studentName}`}
+                                    title="Graduate student"
+                                    className={`flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-amber-600 ${
+                                      promoting?.id === student._id || promoting?.id === student.id ? 'opacity-50' : ''
+                                    }`}
+                                  >
+                                    <GraduationCap className="h-4 w-4" aria-hidden="true" />
+                                  </button>
+                                )
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => onPromote(student)}
+                                  disabled={promoting?._id === student._id}
+                                  aria-label={`Promote ${student.studentName}`}
+                                  title="Promote to next class"
+                                  className={`flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-brand-700 ${
+                                    promoting?.id === student._id || promoting?.id === student.id ? 'opacity-50' : ''
+                                  }`}
+                                >
+                                  <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                                </button>
+                              )}
+                            </>
+                          )}
+                          {onMarkRepeating && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                student.isRepeating
+                                  ? onClearRepeating(student)
+                                  : onMarkRepeating(student)
+                              }
+                              disabled={repeating?._id === student._id}
+                              aria-label={
+                                student.isRepeating
+                                  ? `Clear repeat flag for ${student.studentName}`
+                                  : `Mark ${student.studentName} as repeating`
+                              }
+                              title={
+                                student.isRepeating ? 'Clear repeat flag' : 'Mark as repeating'
+                              }
+                              className={`flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-brand-700 ${
+                                repeating?.id === student._id || repeating?.id === student.id
+                                  ? 'opacity-50'
+                                  : ''
+                              }`}
+                            >
+                              {student.isRepeating ? (
+                                <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                              ) : (
+                                <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                              )}
                             </button>
                           )}
                           <button

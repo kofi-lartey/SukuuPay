@@ -1,9 +1,95 @@
 import React from 'react';
-import { Check, GraduationCap, PencilLine, RotateCcw, Sparkles } from 'lucide-react';
+import { Check, CircleAlert, GraduationCap, PencilLine, RotateCcw, Sparkles } from 'lucide-react';
 import Card from '../../dashboard/ui/Card';
 import Badge from '../../dashboard/ui/Badge';
 import EmptyState from '../../dashboard/EmptyState';
 import { formatCount, formatCedi } from '../../../utils/format';
+
+/**
+ * Extract grade level from class name (e.g., "Primary 3" -> 3, "JHS 2" -> 8, "Year 1" -> 10)
+ * Handles common Ghanaian class naming patterns.
+ */
+const extractGradeLevel = (className) => {
+  if (!className) return null;
+  const name = className.trim();
+  
+  // JHS 1, JHS 2, JHS 3 -> 7, 8, 9
+  const jhsMatch = name.match(/^JHS\s*(\d+)/i);
+  if (jhsMatch) return parseInt(jhsMatch[1], 10) + 6;
+  
+  // Primary 1-6 -> 1-6
+  const primaryMatch = name.match(/^Primary\s*(\d+)/i);
+  if (primaryMatch) return parseInt(primaryMatch[1], 10);
+  
+  // Year 1-3 (SHS) -> 10-12
+  const yearMatch = name.match(/^Year\s*(\d+)/i);
+  if (yearMatch) return parseInt(yearMatch[1], 10) + 9;
+  
+  // Nursery 1, KG 1, KG 2 -> 0
+  if (/^(Nursery|KG)\s*\d+/i.test(name)) return 0;
+  
+  // Leading digit: "3A", "4B" -> 3, 4
+  const leadingDigit = name.match(/^(\d+)/);
+  if (leadingDigit) return parseInt(leadingDigit[1], 10);
+  
+  return null;
+};
+
+/**
+ * Validate if a promotion target makes sense.
+ * Returns { valid: boolean, message: string, severity: 'warning' | 'error' }
+ */
+const validateTransition = (currentClass, targetClass, allClasses) => {
+  const currentGrade = extractGradeLevel(currentClass);
+  const targetGrade = extractGradeLevel(targetClass);
+  
+  if (currentGrade === null || targetGrade === null) {
+    return { valid: true, message: null }; // Can't validate, allow
+  }
+  
+  // Normal progression: grade + 1
+  if (targetGrade === currentGrade + 1) {
+    return { valid: true, message: null };
+  }
+  
+  // Same grade (stream merge) - allow but warn
+  if (targetGrade === currentGrade) {
+    return { 
+      valid: true, 
+      message: `Same grade level (${currentGrade} → ${targetGrade}). Students stay in same grade.`, 
+      severity: 'warning' 
+    };
+  }
+  
+  // Skipping grades - warn
+  if (targetGrade > currentGrade + 1) {
+    return { 
+      valid: true, 
+      message: `Skips ${targetGrade - currentGrade - 1} grade level(s) (${currentGrade} → ${targetGrade}).`, 
+      severity: 'warning' 
+    };
+  }
+  
+  // Going backwards - error
+  if (targetGrade < currentGrade) {
+    return { 
+      valid: false, 
+      message: `Goes backward in grade (${currentGrade} → ${targetGrade}).`, 
+      severity: 'error' 
+    };
+  }
+  
+  return { valid: true, message: null };
+};
+
+/**
+ * Known transition points that should be validated
+ */
+const EXPECTED_TRANSITIONS = {
+  6: { next: 7, label: 'Primary 6 → JHS 1' },
+  9: { next: null, label: 'JHS 3 → Graduate' }, // Final year
+  12: { next: null, label: 'SHS Year 3 → Graduate' }, // Final year
+};
 
 /**
  * Step 1 of the end-of-year wizard: what happens to each class.
@@ -115,49 +201,66 @@ const ClassMappingStep = ({ matrix, classes, onTargetChange, onReset, hasOverrid
                           Graduate — move to Alumni
                         </span>
                       ) : (
-                        <div className="flex items-center gap-2">
-                          <div className="relative">
-                            <select
-                              aria-label={`Promote ${row.className} to`}
-                              value={row.target || ''}
-                              onChange={(event) => onTargetChange(row.className, event.target.value)}
-                              className={`h-9 cursor-pointer appearance-none rounded-lg border bg-white py-1 pl-3 pr-8 text-[13px] font-extrabold focus:outline-none focus:ring-2 focus:ring-brand-700/20 ${
-                                row.overridden
-                                  ? 'border-amber-300 text-amber-900'
-                                  : 'border-slate-200 text-ink'
-                              }`}
-                            >
-                              {/* A class may legitimately promote to itself, or to
-                                  any other class, not only to the next one. So
-                                  the list is the whole class list with the
-                                  current class struck out — narrowing it to
-                                  "later classes only" would forbid a split
-                                  stream merging backwards, which a real
-                                  timetable does. */}
-                              {classes
-                                .filter((name) => name !== row.className)
-                                .map((name) => (
-                                  <option key={name} value={name}>
-                                    {name}
-                                  </option>
-                                ))}
-                            </select>
-                            <span className="pointer-events-none absolute inset-y-0 right-2 flex items-center text-slate-400">
-                              <svg viewBox="0 0 20 20" className="h-4 w-4" aria-hidden="true" fill="currentColor">
-                                <path
-                                  fillRule="evenodd"
-                                  d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z"
-                                  clipRule="evenodd"
-                                />
-                              </svg>
-                            </span>
-                          </div>
+                        <div className="flex flex-col items-start gap-1.5">
+                          <div className="flex items-center gap-2">
+                            <div className="relative">
+                              <select
+                                aria-label={`Promote ${row.className} to`}
+                                value={row.target || ''}
+                                onChange={(event) => onTargetChange(row.className, event.target.value)}
+                                className={`h-9 cursor-pointer appearance-none rounded-lg border bg-white py-1 pl-3 pr-8 text-[13px] font-extrabold focus:outline-none focus:ring-2 focus:ring-brand-700/20 ${
+                                  row.overridden
+                                    ? 'border-amber-300 text-amber-900'
+                                    : 'border-slate-200 text-ink'
+                                }`}
+                              >
+                                {/* A class may legitimately promote to itself, or to
+                                    any other class, not only to the next one. So
+                                    the list is the whole class list with the
+                                    current class struck out — narrowing it to
+                                    "later classes only" would forbid a split
+                                    stream merging backwards, which a real
+                                    timetable does. */}
+                                {classes
+                                  .filter((name) => name !== row.className)
+                                  .map((name) => (
+                                    <option key={name} value={name}>
+                                      {name}
+                                    </option>
+                                  ))}
+                              </select>
+                              <span className="pointer-events-none absolute inset-y-0 right-2 flex items-center text-slate-400">
+                                <svg viewBox="0 0 20 20" className="h-4 w-4" aria-hidden="true" fill="currentColor">
+                                  <path
+                                    fillRule="evenodd"
+                                    d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z"
+                                    clipRule="evenodd"
+                                  />
+                                </svg>
+                              </span>
+                            </div>
 
-                          {row.overridden && (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-extrabold text-amber-700">
-                              <PencilLine className="h-3 w-3" aria-hidden="true" />
-                              Overridden
-                            </span>
+                            {row.overridden && (
+                              <span className="inline-flex items-center gap-1 text-[11px] font-extrabold text-amber-700">
+                                <PencilLine className="h-3 w-3" aria-hidden="true" />
+                                Overridden
+                              </span>
+                            )}
+                          </div>
+                          
+                          {/* Transition validation */}
+                          {row.target && (
+                            (() => {
+                              const validation = validateTransition(row.className, row.target, classes);
+                              if (!validation.message) return null;
+                              const isError = validation.severity === 'error';
+                              return (
+                                <span className={`inline-flex items-center gap-1 text-[10px] font-semibold ${isError ? 'text-red-700' : 'text-amber-700'}`}>
+                                  {isError ? <CircleAlert className="h-3 w-3" aria-hidden="true" /> : <CircleAlert className="h-3 w-3" aria-hidden="true" />}
+                                  {validation.message}
+                                </span>
+                              );
+                            })()
                           )}
                         </div>
                       )}

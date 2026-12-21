@@ -126,10 +126,10 @@ const RecordManualPaymentDialog = ({ open, onClose, onRecorded }) => {
       );
       onRecorded?.();
       onClose();
-    } catch (error) {
-      setFormError(error.message);
-      errorToast(error.message);
-    } finally {
+     } catch (error) {
+       setFormError(error.message || 'That payment could not be recorded.');
+       errorToast(error.message || 'That payment could not be recorded.');
+     } finally {
       setSaving(false);
     }
   };

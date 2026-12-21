@@ -223,8 +223,8 @@ const PromotionsTab = ({ schoolId, classes, onRosterChanged }) => {
                   active
                     ? 'bg-brand-700 text-white'
                     : done
-                      ? 'bg-brand-50 text-brand-800 hover:bg-brand-100'
-                      : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
+                    ? 'bg-brand-50 text-brand-800 hover:bg-brand-100'
+                    : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
                 }`}
               >
                 <span

@@ -148,6 +148,17 @@ api.interceptors.response.use(
       return Promise.reject(error);
     }
 
+    // A lapsed three-month trial (or the lockdown that follows it). The server
+    // marks the body with `redirectToPricing`; send the school to the upgrade
+    // page instead of letting the rejected module render.
+    if (
+      error.response?.data?.code === 'TRIAL_EXPIRED' ||
+      error.response?.data?.redirectToPricing
+    ) {
+      routeToSubscriptionManage();
+      return Promise.reject(error);
+    }
+
     if (error.response?.status === 401 && !originalRequest._retry) {
       /*
        * An ended impersonation, and it must not reach the refresh branch.
@@ -167,6 +178,24 @@ api.interceptors.response.use(
        */
       if (error.response?.data?.impersonationEnded) {
         clearSession();
+        return Promise.reject(error);
+      }
+
+      /*
+       * A 401 from a request that carried no access token is a credentials
+       * failure, not an expired session — the canonical case is a wrong
+       * password on `POST /auth/login`, which answers 401. Running the refresh
+       * branch there is doubly wrong: there is no session to refresh, so it
+       * fails with "Your session has expired. Please sign in again." and that
+       * misleading string replaces the server's real "Invalid email or
+       * password". Only a request that actually presented a token can be
+       * refreshed, and auth endpoints are never refreshed.
+       */
+      const hadAccessToken = Boolean(originalRequest?.headers?.Authorization);
+      const isAuthEndpoint = /\/auth\/(login|refresh|google|register|signup|verify)/i.test(
+        originalRequest?.url || ''
+      );
+      if (!hadAccessToken || isAuthEndpoint) {
         return Promise.reject(error);
       }
 

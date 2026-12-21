@@ -95,7 +95,7 @@ const StepPricing = () => {
           What SukuuPay costs your school
         </h1>
         <p className="mx-auto mt-2 max-w-xl text-sm font-medium leading-relaxed text-slate-500">
-          You are on a free trial while you set up. Pick the size that fits your roster when you
+          You are on a three-month trial while you set up. Pick the size that fits your roster when you
           are ready — nothing is charged until you tell us.
         </p>
       </header>
@@ -118,7 +118,7 @@ const StepPricing = () => {
             </p>
             <p className="mt-1 text-[13px] font-medium leading-relaxed text-brand-800">
               {suggested.free
-                ? 'Free for 7 days — no credit card required.'
+                ? 'Free for 3 months — no credit card required.'
                 : `${suggested.capacity} · ${GHS(suggested.termly)} per term. Your bursar can change this later from Settings.`}
             </p>
           </div>
@@ -149,7 +149,7 @@ const StepPricing = () => {
 
               <p className="mt-4 text-2xl font-extrabold text-ink">
                 {plan.free ? (
-                  'Free'
+                  plan.name
                 ) : (
                   <>
                     {GHS(plan.termly)}

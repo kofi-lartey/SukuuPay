@@ -92,10 +92,11 @@ const formatWhen = (value) => {
 };
 
 /** One broadcast row. */
-const JobRow = ({ job, onCancel, busy }) => {
+const JobRow = ({ job, onCancel, onRecover, busy }) => {
   const result = job.result || {};
   const settled = (result.sent || 0) + (result.delivered || 0);
   const cancellable = ['queued', 'scheduled'].includes(job.status);
+  const recoverable = job.status === 'processing';
 
   return (
     <tr className="border-b border-slate-100 last:border-0">
@@ -163,6 +164,17 @@ const JobRow = ({ job, onCancel, busy }) => {
           >
             <Ban className="h-3 w-3" aria-hidden="true" />
             Cancel
+          </button>
+        )}
+        {recoverable && (
+          <button
+            type="button"
+            onClick={onRecover}
+            disabled={busy}
+            className="inline-flex items-center gap-1 rounded-lg border border-brand-200 bg-brand-50 px-2 py-1 text-[11px] font-extrabold text-brand-700 transition-colors hover:border-brand-300 hover:bg-brand-100 disabled:opacity-50"
+          >
+            <Send className="h-3 w-3" aria-hidden="true" />
+            Recover
           </button>
         )}
       </td>
@@ -243,10 +255,12 @@ const HistoryTab = ({
   balance,
   ratePes,
   onCancelJob,
+  onRecoverJob,
   busyJobId,
 }) => {
   const { warning, error: errorToast } = useToast();
   const [pendingCancel, setPendingCancel] = useState(null);
+  const [pendingRecover, setPendingRecover] = useState(null);
 
   const runCancel = async () => {
     const id = pendingCancel;
@@ -256,6 +270,17 @@ const HistoryTab = ({
       warning('The broadcast was cancelled and its credit returned.');
     } catch (err) {
       errorToast(err?.message || 'The broadcast could not be cancelled.');
+    }
+  };
+
+  const runRecover = async () => {
+    const id = pendingRecover;
+    setPendingRecover(null);
+    try {
+      await onRecoverJob(id);
+      warning('The broadcast was recovered and returned to the queue.');
+    } catch (err) {
+      errorToast(err?.message || 'The broadcast could not be recovered.');
     }
   };
 
@@ -370,7 +395,8 @@ const HistoryTab = ({
                     key={job._id}
                     job={job}
                     busy={busyJobId === job._id}
-                    onCancel={() => setPendingCancel(job)}
+                    onCancel={() => setPendingCancel(job._id)}
+                    onRecover={() => setPendingRecover(job._id)}
                   />
                 ))}
             </tbody>
@@ -528,6 +554,35 @@ const HistoryTab = ({
         <p className="text-[13px] font-medium leading-relaxed text-slate-600">
           A broadcast that has already started sending cannot be cancelled — messages
           the gateway has accepted are on their way. This one has not started.
+        </p>
+      </Modal>
+
+      {/* Recovering returns a crashed `processing` job to `queued` so the queue
+          drain can pick it up. The acceptance-time credit is refunded first,
+          since the run did not complete. */}
+      <Modal
+        open={Boolean(pendingRecover)}
+        onClose={() => setPendingRecover(null)}
+        title="Recover this broadcast?"
+        description={
+          pendingRecover
+            ? `This broadcast is stuck in “processing” and never completed. Recovering returns its ${formatCediShort(pendingRecover.creditsCharged || 0)} in credit and queues it to send again.`
+            : ''
+        }
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setPendingRecover(null)}>
+              Leave it
+            </Button>
+            <Button variant="brand" onClick={runRecover}>
+              Recover and resend
+            </Button>
+          </>
+        }
+      >
+        <p className="text-[13px] font-medium leading-relaxed text-slate-600">
+          A job stuck in “processing” was claimed by the sender but never finished.
+          Recovering refunds its credit and attempts to send it again right away.
         </p>
       </Modal>
     </div>

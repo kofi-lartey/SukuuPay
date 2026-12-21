@@ -7,6 +7,7 @@ import { PaymentChannelBadge, PaymentStatusBadge } from './PaymentBadges';
 import { getPayment } from '../../services/payments';
 import { resendPaymentSms } from '../../services/payments';
 import { formatCedi } from '../../utils/format';
+import { useToast } from '../../hooks/useToast';
 import { formatGhanaPhone } from '../../utils/ghanaPhone';
 import { formatDateTime, paymentTimestamp } from '../../utils/dates';
 import { ROUTES } from '../../utils/constants';
@@ -42,6 +43,7 @@ const Row = ({ label, value, mono = false }) => (
  * pass it.
  */
 const PaymentDetailDrawer = ({ paymentId, onClose, onRefund }) => {
+  const toast = useToast();
   const [payment, setPayment] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -259,9 +261,9 @@ const [resending, setResending] = useState(false);
         setResending(true);
         try {
           await resendPaymentSms(payment._id || paymentId);
-          alert('SMS resend attempted');
+          toast.success('SMS resend attempted');
         } catch (e) {
-          alert(e?.message || 'Failed');
+          toast.error(e?.message || 'Failed');
         } finally {
           setResending(false);
         }
