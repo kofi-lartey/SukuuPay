@@ -25,15 +25,15 @@ const ClassPicker = ({ classes, value, onChange, className = '' }) => (
           onClick={() => onChange(c.className)}
           className={`flex min-h-[44px] shrink-0 items-center gap-2 rounded-full px-3.5 py-1.5 text-[12.5px] font-extrabold transition-colors ${
             active
-              ? 'bg-sky-600 text-white'
-              : 'border border-slate-200 bg-white text-slate-600 hover:border-slate-300'
+              ? 'bg-brand-700 text-white shadow-sm'
+              : 'border border-slate-200 bg-white text-slate-600 hover:border-brand-300 hover:bg-brand-50'
           }`}
         >
           <Users className="h-3.5 w-3.5" aria-hidden="true" />
           {c.className}
           <span
             className={`text-[10.5px] font-bold ${
-              active ? 'text-sky-100' : 'text-slate-400'
+              active ? 'text-emerald-100' : 'text-slate-400'
             }`}
           >
             {c.studentCount}

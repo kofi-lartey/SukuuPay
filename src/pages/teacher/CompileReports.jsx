@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
-import { CheckCircle2, FileText, Loader2, Send } from 'lucide-react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { CheckCircle2, ChevronRight, FileText, Loader2, Send } from 'lucide-react';
 import { useCompileReportCards, usePublishReportCards } from '../../hooks/teacher/useGrades';
 import { useMyClasses } from '../../hooks/teacher/useMyClasses';
 import ClassPicker from '../../components/teacher/ClassPicker';
@@ -8,6 +8,7 @@ import { SkeletonRow } from '../../components/parent/shared/Skeleton';
 import EmptyState from '../../components/parent/shared/EmptyState';
 import useToast from '../../hooks/useToast';
 import { TEACHER_ROUTES } from '../../utils/constants';
+import TeacherPageHeader from '../../components/teacher/TeacherPageHeader';
 
 const TERMS = ['Term 1', 'Term 2', 'Term 3'];
 
@@ -76,7 +77,12 @@ const CompileReports = () => {
   // Reached as /teacher/records with no class in the path.
   if (!className) {
     return (
-      <div className="space-y-4">
+      <div className="space-y-5">
+        <TeacherPageHeader
+          title="Terminal reports"
+          description="Select a class to compile its reports and prepare them for publication."
+          icon={FileText}
+        />
         {loadingClasses ? (
           <div className="space-y-2">
             <SkeletonRow />
@@ -107,23 +113,19 @@ const CompileReports = () => {
   }
 
   return (
-    <div className="space-y-4">
-      <div className="rounded-2xl border border-slate-200/80 bg-white p-4">
-        <div className="flex items-center gap-2">
-          <FileText className="h-4 w-4 shrink-0 text-sky-700" aria-hidden="true" />
-          <p className="truncate text-[14px] font-extrabold text-ink">Terminal reports · {className}</p>
-        </div>
-        <p className="mt-1 text-[12.5px] text-slate-500">
-          Compile grades, then publish when the headteacher has approved.
-        </p>
-      </div>
+    <div className="space-y-5">
+      <TeacherPageHeader
+        title={`Terminal reports · ${className}`}
+        description="Compile approved grades into report cards, then publish them for parents after review."
+        icon={FileText}
+      />
 
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2">
         <select
           value={term}
           onChange={(e) => setTerm(e.target.value)}
           aria-label="Term"
-          className="min-h-[44px] rounded-xl border border-slate-200 px-3 py-2.5 text-[13px]"
+          className="min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-[13px] font-semibold outline-none transition focus:border-brand-500 focus:bg-white focus:ring-2 focus:ring-brand-100"
         >
           {TERMS.map((t) => (
             <option key={t}>{t}</option>
@@ -134,19 +136,25 @@ const CompileReports = () => {
           value={academicYear}
           onChange={(e) => setAcademicYear(e.target.value)}
           aria-label="Academic year"
-          className="min-h-[44px] rounded-xl border border-slate-200 px-3 py-2.5 text-[13px]"
+          className="min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-[13px] font-semibold outline-none transition focus:border-brand-500 focus:bg-white focus:ring-2 focus:ring-brand-100"
         />
       </div>
 
-      <div className="rounded-2xl border border-slate-200/80 bg-white p-4">
-        <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
-          Step 1 · Compile
-        </p>
+      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+        <div className="flex items-start gap-3">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700">
+            <FileText className="h-4 w-4" aria-hidden="true" />
+          </span>
+          <div>
+            <p className="text-sm font-extrabold text-ink">Step 1 · Compile reports</p>
+            <p className="mt-1 text-xs text-slate-500">Build report cards from approved grades for this class and term.</p>
+          </div>
+        </div>
         <button
           type="button"
           onClick={handleCompile}
           disabled={compile.isPending}
-          className="mt-2 min-h-[44px] w-full rounded-xl bg-sky-600 text-[13.5px] font-extrabold text-white transition-colors hover:bg-sky-700 disabled:opacity-50"
+          className="mt-4 min-h-[46px] w-full rounded-xl bg-brand-700 text-[13.5px] font-extrabold text-white transition-colors hover:bg-brand-800 disabled:opacity-50 sm:w-auto sm:px-6"
         >
           {compile.isPending ? (
             <span className="inline-flex items-center gap-2">
@@ -161,23 +169,44 @@ const CompileReports = () => {
         {compiled ? (
           <div className="mt-3 flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-[12.5px] font-semibold text-emerald-800">
             <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-            {compiled.compiled} report cards compiled and ready for review.
+            <span>
+              {compiled.compiled} report cards compiled and ready for review.
+            </span>
+            <Link
+              to={{
+                pathname: TEACHER_ROUTES.teacherReview,
+                search: `?className=${encodeURIComponent(className ?? '')}&term=${encodeURIComponent(term)}&academicYear=${encodeURIComponent(academicYear)}`,
+              }}
+              className="ml-2 inline-flex items-center gap-1 text-[11.5px] font-bold text-brand-700 underline-offset-4 hover:text-brand-800"
+            >
+              Review report cards
+              <ChevronRight className="h-3 w-3" aria-hidden="true" />
+            </Link>
           </div>
         ) : null}
       </div>
 
-      <div className="rounded-2xl border border-slate-200/80 bg-white p-4">
-        <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
-          Step 2 · Publish
-        </p>
-        <p className="mt-1 text-[12.5px] text-slate-500">
-          Publishing makes reports visible to parents immediately.
-        </p>
+      <div className={`rounded-2xl border p-4 shadow-sm sm:p-5 ${
+        compiled ? 'border-emerald-200 bg-white' : 'border-slate-200 bg-slate-50/70'
+      }`}>
+        <div className="flex items-start gap-3">
+          <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+            compiled ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-200 text-slate-500'
+          }`}>
+            <Send className="h-4 w-4" aria-hidden="true" />
+          </span>
+          <div>
+            <p className="text-sm font-extrabold text-ink">Step 2 · Publish to parents</p>
+            <p className="mt-1 text-[12.5px] text-slate-500">
+              Publishing makes reports visible to parents immediately.
+            </p>
+          </div>
+        </div>
         <button
           type="button"
           onClick={handlePublish}
           disabled={publish.isPending || !compiled}
-          className="mt-2 min-h-[44px] w-full rounded-xl bg-[#0A5C36] text-[13.5px] font-extrabold text-white transition-colors hover:bg-[#084a2b] disabled:opacity-50"
+          className="mt-4 min-h-[46px] w-full rounded-xl bg-brand-700 text-[13.5px] font-extrabold text-white transition-colors hover:bg-brand-800 disabled:opacity-50 sm:w-auto sm:px-6"
         >
           {publish.isPending ? (
             <span className="inline-flex items-center gap-2">

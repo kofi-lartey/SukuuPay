@@ -427,23 +427,27 @@ const LessonNotesReviewDetail = () => {
 
         {canAct && (
           <section className="rounded-2xl border border-[#e5e9e3] bg-white p-5 shadow-sm">
-            <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#829087]">Admin action</p>
+            <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#829087]">Admin feedback</p>
             <h2 className="mt-1 font-bitter text-lg font-bold text-[#26342b]">Review decision</h2>
             <div className="space-y-3">
               <div>
                 <label className="block text-[11px] font-extrabold uppercase tracking-wider text-[#5b655e] mb-1">
-                  Comment to teacher
+                  Feedback for the teacher
                 </label>
                 <textarea
                   value={comment}
                   onChange={(e) => setComment(e.target.value)}
                   rows={3}
-                  placeholder="Optional for approve · required for return"
+                  maxLength={500}
+                  placeholder="Explain what needs to change before returning this lesson note."
                   className="block w-full rounded-xl border border-[#dce4dc] bg-[#fbfcfa] px-3 py-3 text-sm text-[#1c2420] outline-none focus-visible:border-[#0d6b3b]/50 focus-visible:ring-2 focus-visible:ring-[#0d6b3b]/10"
                 />
                 {returnError && <p className="mt-1 text-xs font-semibold text-[#b3321f]">{returnError}</p>}
                 <p className="mt-1 text-[11px] text-[#5b655e]">
-                  Optional when approving; required when returning for changes.
+                  Required when returning this lesson note for changes.
+                </p>
+                <p className="mt-1 text-[11px] text-[#5b655e]">
+                  Feedback is shown to the teacher with their lesson note.
                 </p>
               </div>
               <div className="flex items-center gap-3">

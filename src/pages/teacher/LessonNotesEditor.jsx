@@ -19,6 +19,7 @@ import {
   AlertCircle,
   CheckCircle,
   Info,
+  ArrowLeft,
 } from 'lucide-react';
 import {
   fetchMyLessonPlan,
@@ -514,17 +515,21 @@ const LessonNotesEditor = () => {
       if (stored && OBJECT_ID.test(stored)) {
         setPlanId(stored);
         try {
-          const data = await fetchMyLessonPlan(stored);
-          if (active && data?.lessons) {
+          const response = await fetchMyLessonPlan(stored);
+          const payload = response?.data ?? response;
+          const fullPlan = payload?.plan ?? payload;
+          if (active && Array.isArray(payload?.lessons)) {
             const lessons = [...WEEKDAYS.map((day) => emptyLesson(day))];
-            data.lessons.forEach((item) => {
+            payload.lessons.forEach((item) => {
               const idx = WEEKDAYS.indexOf(item.day);
               if (idx >= 0) lessons[idx] = item;
             });
             setPlan({
-              ...data,
-              weekEndingDate: location.state?.weekEndingDate || data.weekEndingDate || null,
-              classSize: data.classSize || classSize,
+              ...fullPlan,
+              className,
+              subjectId,
+              weekEndingDate: location.state?.weekEndingDate || fullPlan.weekEndingDate || null,
+              classSize: fullPlan.classSize || classSize,
               lessons,
             });
           }
@@ -957,7 +962,7 @@ const LessonNotesEditor = () => {
       return (
         <div role="status" className="mb-4 flex items-start gap-3 rounded-2xl border border-[#cce6d3] bg-[#f0f8f2] px-4 py-3 text-sm text-[#245337]">
           <CheckCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#0d6b3b]" aria-hidden="true" />
-          <p>Approved. {plan.reviewComment || ''}</p>
+          <p>Approved.</p>
         </div>
       );
     }
@@ -965,11 +970,26 @@ const LessonNotesEditor = () => {
       return (
         <div role="status" className="mb-4 flex items-start gap-3 rounded-2xl border border-[#f0d7d2] bg-[#fff5f2] px-4 py-3 text-sm text-[#7d3026]">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#b3321f]" aria-hidden="true" />
-          <p>Returned by reviewer. {plan.reviewComment || ''}</p>
+          <p>Returned by reviewer. Make the requested changes and resubmit.</p>
         </div>
       );
     }
     return null;
+  };
+
+  const renderReviewFeedback = () => {
+    const feedback = plan.reviewComment?.trim();
+    if (!feedback) return null;
+    return (
+      <section
+        role="status"
+        aria-label="Admin feedback"
+        className="mb-4 rounded-2xl border border-[#f0d7d2] bg-[#fff5f2] px-4 py-3 text-sm text-[#7d3026]"
+      >
+        <h2 className="font-bold">Admin feedback</h2>
+        <p className="mt-1 whitespace-pre-wrap">{feedback}</p>
+      </section>
+    );
   };
 
   const renderHeaderTable = () => {
@@ -1450,6 +1470,14 @@ const LessonNotesEditor = () => {
         <header className="overflow-hidden rounded-3xl border border-[#e5e9e3] bg-white shadow-sm">
           <div className="flex flex-col justify-between gap-5 bg-gradient-to-br from-[#0d6b3b] to-[#084d2a] px-5 py-6 text-white sm:flex-row sm:items-center sm:px-7">
             <div>
+              <button
+                type="button"
+                onClick={() => navigate(TEACHER_ROUTES.lessonNotes)}
+                className="mb-4 inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-xs font-bold text-white transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d9a400]"
+              >
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                Back to lesson notes
+              </button>
               <p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-white/70">
                 Teacher workspace · Lesson notes
               </p>
@@ -1516,6 +1544,7 @@ const LessonNotesEditor = () => {
         </header>
 
         {renderStatusBanner()}
+        {renderReviewFeedback()}
 
         <section className="overflow-hidden rounded-3xl border border-[#e5e9e3] bg-white shadow-sm">
           <div className="flex flex-wrap gap-2 border-b border-[#e8ece6] bg-[#fbfcfa] p-3 sm:px-5">

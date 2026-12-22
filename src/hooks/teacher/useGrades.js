@@ -6,6 +6,8 @@ import {
   saveGradesBulk,
   compileClassReportCards,
   publishClassReportCards,
+  fetchTeacherReviewCards,
+  fetchTeacherReviewCard,
 } from '../../services/teacher/grades';
 
 /**
@@ -81,3 +83,31 @@ export const useCompileReportCards = () =>
 
 export const usePublishReportCards = () =>
   useMutation({ mutationFn: publishClassReportCards });
+
+/**
+ * The teacher's review queue: compiled report cards awaiting publication.
+ *
+ * Read-only preview. `className` is part of the key so switching classes
+ * refetches the right roster. `term` and `academicYear` narrow further.
+ */
+export const useTeacherReviewCards = (className, { term, academicYear } = {}) =>
+  useQuery({
+    queryKey: ['teacher', 'review-cards', className, term, academicYear],
+    queryFn: () =>
+      fetchTeacherReviewCards({ className, term, academicYear }),
+    enabled: Boolean(className),
+    select: (response) => response.data,
+  });
+
+/**
+ * Read one compiled report card for teacher preview.
+ *
+ * Read-only: returns the full card for one student.
+ */
+export const useTeacherReviewCard = (recordId) =>
+  useQuery({
+    queryKey: ['teacher', 'review-card', recordId],
+    queryFn: () => fetchTeacherReviewCard(recordId),
+    enabled: Boolean(recordId),
+    select: (response) => response.data,
+  });

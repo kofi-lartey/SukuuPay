@@ -1,6 +1,21 @@
-import React, { useState, useEffect } from "react";
-import { BookOpen, ClipboardList, ChevronRight, Eye, Pencil, Trash2, X, Video } from "lucide-react";
-import { Upload } from "lucide-react";
+import React, { useMemo, useState, useEffect } from "react";
+import {
+  BookOpen,
+  ClipboardList,
+  ChevronRight,
+  Eye,
+  Pencil,
+  Trash2,
+  X,
+  Video,
+  Upload,
+  Search,
+  Plus,
+  RefreshCw,
+  GraduationCap,
+  FileCheck2,
+  BookMarked,
+} from "lucide-react";
 import AssessmentAuthoringView from "../../components/lms/AssessmentAuthoringView";
 import GradingInterfaceView from "../../components/lms/GradingInterfaceView";
 import CourseUploadInterface from "../../components/lms/CourseUploadInterface";
@@ -8,6 +23,7 @@ import ResourcePreview from "../../components/lms/ResourcePreview";
 import BulkLmsManager from "../../components/lms/BulkLmsManager";
 import api from "../../services/api";
 import { useToast } from "../../hooks/useToast";
+import TeacherPageHeader from "../../components/teacher/TeacherPageHeader";
 
 export default function TeacherLms() {
   const toast = useToast();
@@ -19,6 +35,10 @@ export default function TeacherLms() {
   const [editingAssessment, setEditingAssessment] = useState(null);
   const [studyPlans, setStudyPlans] = useState([]);
   const [loadingPlans, setLoadingPlans] = useState(false);
+  const [loadingAssessments, setLoadingAssessments] = useState(false);
+  const [assessmentSearch, setAssessmentSearch] = useState("");
+  const [courseSearch, setCourseSearch] = useState("");
+  const [courseStatus, setCourseStatus] = useState("all");
   const [teacherClasses, setTeacherClasses] = useState([]);
   const [editingPlan, setEditingPlan] = useState(null);
   const [previewPlan, setPreviewPlan] = useState(null);
@@ -30,6 +50,33 @@ export default function TeacherLms() {
   const [meetingRoom, setMeetingRoom] = useState(null);
   const [gradebook, setGradebook] = useState([]);
   const [loadingGradebook, setLoadingGradebook] = useState(false);
+  const [gradebookSearch, setGradebookSearch] = useState("");
+  const filteredPlans = useMemo(() => {
+    const query = courseSearch.trim().toLowerCase();
+    return studyPlans.filter((plan) => {
+      const matchesSearch = !query || [
+        plan.title,
+        plan.className,
+        plan.subject,
+        plan.description,
+      ].some((value) => String(value || "").toLowerCase().includes(query));
+      const matchesStatus = courseStatus === "all" || plan.status === courseStatus;
+      return matchesSearch && matchesStatus;
+    });
+  }, [studyPlans, courseSearch, courseStatus]);
+  const filteredAssessments = useMemo(() => {
+    const query = assessmentSearch.trim().toLowerCase();
+    return assessments.filter((assessment) =>
+      !query || [assessment.title, assessment.status, assessment.className]
+        .some((value) => String(value || "").toLowerCase().includes(query))
+    );
+  }, [assessments, assessmentSearch]);
+  const filteredGradebook = useMemo(() => {
+    const query = gradebookSearch.trim().toLowerCase();
+    return gradebook.filter((classGrades) =>
+      !query || String(classGrades.className || "").toLowerCase().includes(query)
+    );
+  }, [gradebook, gradebookSearch]);
 
   useEffect(() => {
     api.get("/teacher/classes").then((r) => {
@@ -48,8 +95,15 @@ export default function TeacherLms() {
     loadMeetings();
   }, []);
   const loadAssessments = async () => {
-    const r = await api.get("/teacher/lms/assessments");
-    setAssessments(r.data.data || []);
+    setLoadingAssessments(true);
+    try {
+      const r = await api.get("/teacher/lms/assessments");
+      setAssessments(r.data.data || []);
+    } catch (e) {
+      toast.error(e?.response?.data?.message || "Could not load assessments.");
+    } finally {
+      setLoadingAssessments(false);
+    }
   };
 
   const loadStudyPlans = async () => {
@@ -57,6 +111,8 @@ export default function TeacherLms() {
     try {
       const r = await api.get("/teacher/lms/studyplans");
       setStudyPlans(r.data.data || []);
+    } catch (e) {
+      toast.error(e?.response?.data?.message || "Could not load courses.");
     } finally {
       setLoadingPlans(false);
     }
@@ -67,6 +123,8 @@ export default function TeacherLms() {
     try {
       const r = await api.get("/teacher/lms/gradebook");
       setGradebook(r.data.data || []);
+    } catch (e) {
+      toast.error(e?.response?.data?.message || "Could not load the gradebook.");
     } finally {
       setLoadingGradebook(false);
     }
@@ -92,78 +150,143 @@ export default function TeacherLms() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F8F9FA] text-gray-800 font-sans p-4 md:p-6">
+    <div className="space-y-5 pb-6 text-ink">
       {view === "hub" && (
-        <div className="max-w-5xl mx-auto space-y-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-2xl font-extrabold text-gray-900">Learning Materials</h1>
-              <p className="text-sm text-gray-500">Manage your lesson plans and assessments.</p>
-            </div>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm hover:border-emerald-300 transition-colors cursor-pointer group" onClick={() => { loadAssessments(); setView("assessments"); }}>
-              <div className="flex items-center justify-between mb-4">
-                <div className="p-3 bg-amber-50 text-amber-700 rounded-xl group-hover:bg-amber-100"><ClipboardList className="h-6 w-6" /></div>
-                <ChevronRight className="h-5 w-5 text-gray-300 group-hover:text-amber-500" />
-              </div>
-              <h3 className="text-lg font-extrabold text-gray-900">Assessments</h3>
-              <p className="text-sm text-gray-500 mt-1 mb-4">Create quizzes, assign them to students, and grade essays.</p>
-            </div>
-            <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm hover:border-emerald-300 transition-colors cursor-pointer group" onClick={() => { loadStudyPlans(); setView("courses"); }}>
-              <div className="flex items-center justify-between mb-4">
-                <div className="p-3 bg-emerald-50 text-emerald-800 rounded-xl group-hover:bg-emerald-100"><BookOpen className="h-6 w-6" /></div>
-                <ChevronRight className="h-5 w-5 text-gray-300 group-hover:text-emerald-500" />
-              </div>
-              <h3 className="text-lg font-extrabold text-gray-900">My Courses</h3>
-              <p className="text-sm text-gray-500 mt-1 mb-4">View, preview and edit all uploaded courses.</p>
-            </div>
-            <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm hover:border-emerald-300 transition-colors cursor-pointer group" onClick={() => setView("courseUpload")}>
-              <div className="flex items-center justify-between mb-4">
-                <div className="p-3 bg-blue-50 text-blue-700 rounded-xl group-hover:bg-blue-100"><BookOpen className="h-6 w-6" /></div>
-                <ChevronRight className="h-5 w-5 text-gray-300 group-hover:text-blue-500" />
-              </div>
-              <h3 className="text-lg font-extrabold text-gray-900">Course Upload</h3>
-              <p className="text-sm text-gray-500 mt-1 mb-4">Upload materials, manage curriculum, organize lessons.</p>
-            </div>
-            <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm hover:border-emerald-300 transition-colors cursor-pointer group" onClick={() => { setMeetingRoom("SukuuPay-Meeting"); setView("meeting"); }}>
-              <div className="flex items-center justify-between mb-4">
-                <div className="p-3 bg-teal-50 text-teal-700 rounded-xl group-hover:bg-teal-100"><Video className="h-6 w-6" /></div>
-                <ChevronRight className="h-5 w-5 text-gray-300 group-hover:text-teal-500" />
-              </div>
-              <h3 className="text-lg font-extrabold text-gray-900">Meetings</h3>
-              <p className="text-sm text-gray-500 mt-1 mb-4">Start a live video class (WebRTC).</p>
-            </div>
-            <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm hover:border-emerald-300 transition-colors cursor-pointer group" onClick={() => { loadGradebook(); setView("gradebook"); }}>
-              <div className="flex items-center justify-between mb-4">
-                <div className="p-3 bg-indigo-50 text-indigo-700 rounded-xl group-hover:bg-indigo-100"><ClipboardList className="h-6 w-6" /></div>
-                <ChevronRight className="h-5 w-5 text-gray-300 group-hover:text-indigo-500" />
-              </div>
-              <h3 className="text-lg font-extrabold text-gray-900">Gradebook</h3>
-              <p className="text-sm text-gray-500 mt-1 mb-4">Tabular view of student grades per assessment.</p>
-            </div>
-          </div>
+        <div className="mx-auto max-w-6xl space-y-5">
+          <TeacherPageHeader
+            title="Learning hub"
+            description="Create learning materials, follow student progress, and bring your classes together."
+            icon={BookOpen}
+          />
+          <section aria-label="Learning hub tools" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {[
+              {
+                title: "Assessments",
+                description: "Create quizzes, assign them, and review student submissions.",
+                icon: ClipboardList,
+                tone: "bg-amber-50 text-amber-700",
+                action: () => { loadAssessments(); setView("assessments"); },
+              },
+              {
+                title: "My Courses",
+                description: "Search, preview, and update your courses and lessons.",
+                icon: BookMarked,
+                tone: "bg-brand-50 text-brand-700",
+                action: () => { loadStudyPlans(); setView("courses"); },
+              },
+              {
+                title: "Upload course",
+                description: "Add course content and organize lessons for your class.",
+                icon: Upload,
+                tone: "bg-emerald-50 text-emerald-700",
+                action: () => setView("courseUpload"),
+              },
+              {
+                title: "Live meetings",
+                description: "Schedule or start a live online class with your students.",
+                icon: Video,
+                tone: "bg-teal-50 text-teal-700",
+                action: () => { setMeetingRoom("SukuuPay-Meeting"); setView("meeting"); },
+              },
+              {
+                title: "Gradebook",
+                description: "Review assessment results and cumulative student scores.",
+                icon: GraduationCap,
+                tone: "bg-violet-50 text-violet-700",
+                action: () => { loadGradebook(); setView("gradebook"); },
+              },
+            ].map(({ title, description, icon: Icon, tone, action }) => (
+              <button
+                key={title}
+                type="button"
+                onClick={action}
+                className="group flex min-h-40 flex-col rounded-2xl border border-slate-200 bg-white p-5 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:border-brand-200 hover:shadow-md"
+              >
+                <span className="flex w-full items-center justify-between">
+                  <span className={`flex h-11 w-11 items-center justify-center rounded-xl ${tone}`}>
+                    <Icon className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <ChevronRight className="h-4 w-4 text-slate-300 transition-all group-hover:translate-x-0.5 group-hover:text-brand-700" aria-hidden="true" />
+                </span>
+                <span className="mt-4 text-base font-extrabold text-ink">{title}</span>
+                <span className="mt-1 text-[12px] leading-relaxed text-slate-500">{description}</span>
+              </button>
+            ))}
+          </section>
         </div>
       )}
 
       {view === "assessments" && (
-        <div className="max-w-5xl mx-auto space-y-6">
-          <div className="flex items-center justify-between">
-            <h1 className="text-xl font-bold">Assessments</h1>
-            <button onClick={() => { setEditingAssessment(null); setView("authoring"); }} className="px-4 py-2 bg-[#006837] text-white rounded-lg text-xs font-semibold">Create New</button>
+        <div className="mx-auto max-w-6xl space-y-5">
+          <TeacherPageHeader
+            title="Assessments"
+            description="Create activities, review submissions, and provide feedback to students."
+            icon={ClipboardList}
+          >
+            <button type="button" onClick={loadAssessments} disabled={loadingAssessments} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/15 bg-white/10 px-3 text-xs font-bold text-white transition hover:bg-white/20 disabled:opacity-60">
+              <RefreshCw className={`h-3.5 w-3.5 ${loadingAssessments ? "animate-spin" : ""}`} aria-hidden="true" />
+              Refresh
+            </button>
+            <button onClick={() => { setEditingAssessment(null); setView("authoring"); }} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-white px-3 text-xs font-extrabold text-brand-800 transition hover:bg-emerald-50">
+              <Plus className="h-4 w-4" aria-hidden="true" /> Create assessment
+            </button>
+          </TeacherPageHeader>
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+            <input
+              type="search"
+              value={assessmentSearch}
+              onChange={(e) => setAssessmentSearch(e.target.value)}
+              placeholder="Search assessments by title, class, or status"
+              aria-label="Search assessments"
+              className="min-h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3 text-sm outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
+            />
           </div>
-          <ul className="space-y-2">
-            {assessments.map((a) => (
-              <li key={a._id} className="bg-white border border-gray-100 rounded-xl p-3 flex justify-between items-center">
-                <span className="text-sm font-semibold">{a.title} <span className="text-xs text-gray-500">({a.status})</span></span>
-                <div className="flex gap-2">
-                  <button onClick={() => { setEditingAssessment(a); setView("authoring"); }} className="text-xs text-blue-700 font-semibold">Edit</button>
-                  <button onClick={() => openGrading(a)} className="text-xs text-emerald-700 font-semibold">Grade</button>
-                </div>
-              </li>
-            ))}
-          </ul>
-          <button onClick={() => setView("hub")} className="text-xs text-gray-500">← Back</button>
+          {loadingAssessments && assessments.length === 0 ? (
+            <div className="flex min-h-36 items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white text-sm font-semibold text-slate-500">
+              <RefreshCw className="h-4 w-4 animate-spin text-brand-700" aria-hidden="true" /> Loading assessments…
+            </div>
+          ) : filteredAssessments.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-10 text-center">
+              <ClipboardList className="mx-auto h-6 w-6 text-slate-400" aria-hidden="true" />
+              <p className="mt-3 text-sm font-extrabold text-ink">
+                {assessments.length ? "No assessments match your search" : "No assessments yet"}
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                {assessments.length ? "Try a different search term." : "Create an assessment to get started."}
+              </p>
+              {assessments.length > 0 && (
+                <button type="button" onClick={() => setAssessmentSearch("")} className="mt-3 text-xs font-bold text-brand-700 hover:underline">
+                  Clear search
+                </button>
+              )}
+            </div>
+          ) : (
+            <ul className="grid gap-3 md:grid-cols-2">
+              {filteredAssessments.map((a) => (
+                <li key={a._id} className="flex min-w-0 flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-brand-200 hover:shadow-md sm:flex-row sm:items-center">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="truncate text-sm font-extrabold text-ink">{a.title}</h2>
+                      <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-bold capitalize text-slate-600">{a.status || "Draft"}</span>
+                    </div>
+                    <p className="mt-1 text-xs text-slate-500">
+                      {[a.className, a.subject, a.questions?.length ? `${a.questions.length} questions` : ""].filter(Boolean).join(" · ") || "Assessment"}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 gap-2">
+                    <button onClick={() => { setEditingAssessment(a); setView("authoring"); }} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-xs font-bold text-slate-700 transition hover:bg-slate-50">
+                      <Pencil className="h-3.5 w-3.5" aria-hidden="true" /> Edit
+                    </button>
+                    <button onClick={() => openGrading(a)} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-brand-700 px-3 text-xs font-bold text-white transition hover:bg-brand-800">
+                      <FileCheck2 className="h-3.5 w-3.5" aria-hidden="true" /> Review
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+          <button onClick={() => setView("hub")} className="text-xs font-bold text-brand-700 hover:underline">← Back to Learning Hub</button>
         </div>
       )}
 
@@ -196,40 +319,98 @@ export default function TeacherLms() {
       {view === "courseEdit" && <CourseUploadInterface plan={editingPlan} onBack={() => { setEditingPlan(null); setView("courses"); }} onUpload={() => { setEditingPlan(null); loadStudyPlans(); setView("courses"); }} />}
 
       {view === "courses" && (
-        <div className="max-w-5xl mx-auto space-y-6">
-          <div className="flex items-center justify-between">
-            <h1 className="text-xl font-bold">My Courses</h1>
-            <button onClick={() => setView("courseUpload")} className="px-4 py-2 bg-[#006837] text-white rounded-lg text-xs font-semibold">+ New Course</button>
+        <div className="mx-auto max-w-6xl space-y-5">
+          <TeacherPageHeader
+            title="My courses"
+            description="Manage your course content, lessons, and learning resources."
+            icon={BookOpen}
+          >
+            <button type="button" onClick={loadStudyPlans} disabled={loadingPlans} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/15 bg-white/10 px-3 text-xs font-bold text-white transition hover:bg-white/20 disabled:opacity-60">
+              <RefreshCw className={`h-3.5 w-3.5 ${loadingPlans ? "animate-spin" : ""}`} aria-hidden="true" />
+              Refresh
+            </button>
+            <button onClick={() => setView("courseUpload")} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-white px-3 text-xs font-extrabold text-brand-800 transition hover:bg-emerald-50">
+              <Plus className="h-4 w-4" aria-hidden="true" /> New course
+            </button>
+          </TeacherPageHeader>
+          <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
+            <label className="relative">
+              <span className="sr-only">Search courses</span>
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+              <input
+                type="search"
+                value={courseSearch}
+                onChange={(e) => setCourseSearch(e.target.value)}
+                placeholder="Search title, subject, or class"
+                className="min-h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3 text-sm outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
+              />
+            </label>
+            <select
+              aria-label="Filter courses by status"
+              value={courseStatus}
+              onChange={(e) => setCourseStatus(e.target.value)}
+              className="min-h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
+            >
+              <option value="all">All statuses</option>
+              <option value="published">Published</option>
+              <option value="draft">Draft</option>
+            </select>
           </div>
           {loadingPlans ? (
-            <p className="text-sm text-gray-500">Loading...</p>
-          ) : studyPlans.length === 0 ? (
-            <div className="bg-white border border-gray-100 rounded-xl p-6 text-center text-sm text-gray-500">No courses uploaded yet.</div>
+            <div className="flex min-h-36 items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white text-sm font-semibold text-slate-500">
+              <RefreshCw className="h-4 w-4 animate-spin text-brand-700" aria-hidden="true" /> Loading courses…
+            </div>
+          ) : filteredPlans.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-10 text-center">
+              <BookOpen className="mx-auto h-6 w-6 text-slate-400" aria-hidden="true" />
+              <p className="mt-3 text-sm font-extrabold text-ink">
+                {studyPlans.length ? "No courses match these filters" : "No courses uploaded yet"}
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                {studyPlans.length ? "Adjust your search or status filter." : "Create your first course to share learning materials."}
+              </p>
+              {!studyPlans.length && (
+                <button onClick={() => setView("courseUpload")} className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-xl bg-brand-700 px-4 text-xs font-bold text-white hover:bg-brand-800">
+                  <Plus className="h-4 w-4" aria-hidden="true" /> Create course
+                </button>
+              )}
+              {studyPlans.length > 0 && (
+                <button type="button" onClick={() => { setCourseSearch(""); setCourseStatus("all"); }} className="mt-3 text-xs font-bold text-brand-700 hover:underline">
+                  Clear filters
+                </button>
+              )}
+            </div>
           ) : (
-            <ul className="space-y-3">
-              {studyPlans.map((p) => (
-                <li key={p._id} className="bg-white border border-gray-100 rounded-xl p-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+            <ul className="grid gap-3 lg:grid-cols-2">
+              {filteredPlans.map((p) => (
+                <li key={p._id} className="flex min-w-0 flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-brand-200 hover:shadow-md">
                   <div className="flex items-center gap-3 min-w-0">
-                    {p.coverImage && <img src={p.coverImage} alt={p.title} className="h-12 w-16 object-cover rounded-lg" />}
+                    {p.coverImage ? (
+                      <img src={p.coverImage} alt="" className="h-14 w-16 shrink-0 rounded-xl object-cover" />
+                    ) : (
+                      <span className="flex h-14 w-16 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700">
+                        <BookOpen className="h-5 w-5" aria-hidden="true" />
+                      </span>
+                    )}
                     <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-sm font-bold text-gray-900">{p.title}</span>
-                      <span className="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">{p.className}</span>
-                      <span className={`text-[11px] font-extrabold px-2 py-0.5 rounded-full ${p.status === "published" ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>{p.status}</span>
+                      <span className="text-sm font-extrabold text-ink">{p.title}</span>
+                      <span className="rounded-full bg-brand-50 px-2.5 py-1 text-[10px] font-bold text-brand-800">{p.className}</span>
+                      <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold capitalize ${p.status === "published" ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>{p.status || "draft"}</span>
                     </div>
-                    <p className="text-xs text-gray-500 mt-1">{p.subject} · {p.term} {p.academicYear} · {(p.lessons || []).length} lessons · Updated {new Date(p.updatedAt).toLocaleDateString()}</p>
+                    <p className="mt-1 text-xs text-slate-500">{[p.subject, p.term, p.academicYear, `${(p.lessons || []).length} lessons`].filter(Boolean).join(" · ")}</p>
                   </div>
                   </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <button onClick={() => setPreviewPlan(p)} className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:text-emerald-900"><Eye className="w-3.5 h-3.5" />View as student</button>
-                    <button onClick={() => { setEditingPlan(p); setView("courseEdit"); }} className="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 hover:text-blue-900"><Pencil className="w-3.5 h-3.5" />Edit</button>
-                    <button onClick={() => deletePlan(p)} className="inline-flex items-center gap-1 text-xs font-semibold text-rose-700 hover:text-rose-900"><Trash2 className="w-3.5 h-3.5" />Delete</button>
+                  <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
+                    <button onClick={() => setPreviewPlan(p)} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-xs font-bold text-slate-700 transition hover:bg-slate-50"><Eye className="h-3.5 w-3.5" aria-hidden="true" />Preview</button>
+                    <button onClick={() => { setEditingPlan(p); setView("courseEdit"); }} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-xs font-bold text-slate-700 transition hover:bg-slate-50"><Pencil className="h-3.5 w-3.5" aria-hidden="true" />Edit</button>
+                    <button onClick={() => deletePlan(p)} className="ml-auto inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-bold text-rose-700 transition hover:bg-rose-50"><Trash2 className="h-3.5 w-3.5" aria-hidden="true" />Delete</button>
                   </div>
                 </li>
               ))}
             </ul>
           )}
-          <button onClick={() => setView("hub")} className="text-xs text-gray-500">← Back</button>
+          <button onClick={() => setView("hub")} className="text-xs font-bold text-brand-700 hover:underline">← Back to Learning Hub</button>
         </div>
       )}
 
@@ -262,38 +443,64 @@ export default function TeacherLms() {
         </div>
       )}
       {view === "meeting" && (
-        <div className="max-w-6xl mx-auto space-y-4">
-          <div className="flex items-center justify-between">
-            <h1 className="text-xl font-bold">Live Meeting (WebRTC)</h1>
-            <button onClick={() => { setMeetingRoom(null); setView("hub"); }} className="text-xs text-gray-500">← Back</button>
-          </div>
-          <div className="bg-white border border-gray-100 rounded-xl p-4 space-y-3">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-              <select value={meetingClass} onChange={(e) => setMeetingClass(e.target.value)} className="p-2 border border-gray-200 rounded-lg text-sm">
+        <div className="mx-auto max-w-6xl space-y-5">
+          <TeacherPageHeader
+            title="Live meetings"
+            description="Start an online class or reopen a meeting room for your students."
+            icon={Video}
+          >
+            <button onClick={() => { setMeetingRoom(null); setView("hub"); }} className="min-h-10 rounded-xl border border-white/15 bg-white/10 px-3 text-xs font-bold text-white transition hover:bg-white/20">Back to Learning Hub</button>
+          </TeacherPageHeader>
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+            <h2 className="text-sm font-extrabold text-ink">Create a meeting room</h2>
+            <p className="mt-1 text-xs text-slate-500">Choose a class and add a title and optional start/end times.</p>
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <select value={meetingClass} onChange={(e) => setMeetingClass(e.target.value)} aria-label="Meeting class" className="min-h-11 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100">
                 <option value="">Select class</option>
                 {teacherClasses.map((c) => <option key={c.className} value={c.className}>{c.className}</option>)}
               </select>
-              <input value={meetingTitle} onChange={(e) => setMeetingTitle(e.target.value)} placeholder="Meeting title" className="p-2 border border-gray-200 rounded-lg text-sm" />
-              <input type="datetime-local" value={meetingStart} onChange={(e) => setMeetingStart(e.target.value)} className="p-2 border border-gray-200 rounded-lg text-sm" />
+              <input value={meetingTitle} onChange={(e) => setMeetingTitle(e.target.value)} placeholder="Meeting title" aria-label="Meeting title" className="min-h-11 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100" />
+              <label className="space-y-1 text-[11px] font-bold text-slate-500">
+                Starts (optional)
+                <input type="datetime-local" value={meetingStart} onChange={(e) => setMeetingStart(e.target.value)} className="min-h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-medium text-slate-700 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100" />
+              </label>
+              <label className="space-y-1 text-[11px] font-bold text-slate-500">
+                Ends (optional)
+                <input type="datetime-local" value={meetingEnd} onChange={(e) => setMeetingEnd(e.target.value)} className="min-h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-medium text-slate-700 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100" />
+              </label>
             </div>
             <button onClick={async () => {
+                if (!meetingClass) {
+                  toast.error("Choose a class before creating a meeting.");
+                  return;
+                }
                 try {
                   const r = await api.post("/teacher/lms/meetings", { className: meetingClass, title: meetingTitle || "Live class", startAt: meetingStart || null, endAt: meetingEnd || null });
                   setMeetings((p) => [r.data.data, ...p]);
                   window.open(`https://meet.jit.si/${encodeURIComponent(r.data.data.roomName)}#config.prejoinPageEnabled=false`, '_blank');
                 } catch (e) { toast.error(e?.response?.data?.message || "Failed"); }
-              }} className="mt-2 px-4 py-2 bg-teal-600 text-white rounded-lg text-sm font-semibold">Create & Start</button>
+              }} disabled={!meetingClass} className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl bg-brand-700 px-5 text-sm font-extrabold text-white transition hover:bg-brand-800 disabled:cursor-not-allowed disabled:opacity-50">
+              <Video className="h-4 w-4" aria-hidden="true" /> Create &amp; start
+            </button>
             </div>
             {meetings.length > 0 && (
-            <div className="bg-white border border-gray-100 rounded-xl p-4">
-              <h2 className="text-sm font-bold mb-2">Active meetings</h2>
-              <ul className="space-y-1 text-xs">
+            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+              <div className="mb-3 flex items-center justify-between">
+                <div>
+                  <h2 className="text-sm font-extrabold text-ink">Your meetings</h2>
+                  <p className="mt-0.5 text-xs text-slate-500">{meetings.length} available meeting rooms</p>
+                </div>
+              </div>
+              <ul className="grid gap-2 sm:grid-cols-2">
                 {meetings.map((m) => (
-                  <li key={m._id} className="flex justify-between items-center">
-                    <span>{m.title} · {m.className}</span>
+                  <li key={m._id} className="flex flex-col justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50/60 p-3 sm:flex-row sm:items-center">
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-bold text-ink">{m.title}</span>
+                      <span className="mt-0.5 block text-xs text-slate-500">{m.className}</span>
+                    </span>
                     <div className="flex gap-2">
-                      <button onClick={() => window.open(`https://meet.jit.si/${encodeURIComponent(m.roomName)}#config.prejoinPageEnabled=false`, '_blank')} className="text-teal-700 font-semibold">Open</button>
-                      <button onClick={async () => { if (!window.confirm("Remove this meeting?")) return; try { await api.delete(`/teacher/lms/meetings/${m._id}`); setMeetings((p) => p.filter((x) => x._id !== m._id)); } catch (e) { toast.error("Delete failed"); } }} className="text-rose-700 font-semibold">Remove</button>
+                      <button onClick={() => window.open(`https://meet.jit.si/${encodeURIComponent(m.roomName)}#config.prejoinPageEnabled=false`, '_blank')} className="min-h-9 rounded-lg bg-brand-700 px-3 text-xs font-bold text-white hover:bg-brand-800">Open room</button>
+                      <button onClick={async () => { if (!window.confirm("Remove this meeting?")) return; try { await api.delete(`/teacher/lms/meetings/${m._id}`); setMeetings((p) => p.filter((x) => x._id !== m._id)); } catch (e) { toast.error("Delete failed"); } }} className="min-h-9 rounded-lg px-3 text-xs font-bold text-rose-700 hover:bg-rose-50">Remove</button>
                     </div>
                   </li>
                 ))}
@@ -303,47 +510,71 @@ export default function TeacherLms() {
         </div>
       )}
       {view === "gradebook" && (
-        <div className="max-w-6xl mx-auto space-y-6">
-          <div className="flex items-center justify-between">
-            <button onClick={() => setView("hub")} className="text-xs text-gray-500">← Back</button>
-          </div>
+        <div className="mx-auto max-w-6xl space-y-5">
+          <TeacherPageHeader
+            title="Gradebook"
+            description="Review student performance across your class assessments."
+            icon={GraduationCap}
+          >
+            <button onClick={() => setView("hub")} className="min-h-10 rounded-xl border border-white/15 bg-white/10 px-3 text-xs font-bold text-white transition hover:bg-white/20">Back to Learning Hub</button>
+          </TeacherPageHeader>
           {loadingGradebook ? (
-            <p className="text-sm text-gray-500">Loading...</p>
+            <div className="flex min-h-36 items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white text-sm font-semibold text-slate-500">
+              <RefreshCw className="h-4 w-4 animate-spin text-brand-700" aria-hidden="true" /> Loading gradebook…
+            </div>
           ) : gradebook.length === 0 ? (
-            <div className="bg-white border border-gray-100 rounded-xl p-6 text-center text-sm text-gray-500">No data.</div>
+            <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-10 text-center">
+              <GraduationCap className="mx-auto h-6 w-6 text-slate-400" aria-hidden="true" />
+              <p className="mt-3 text-sm font-extrabold text-ink">No gradebook data yet</p>
+              <p className="mt-1 text-xs text-slate-500">Assessment results will appear here when students submit their work.</p>
+            </div>
           ) : (
-            gradebook.map((cls) => (
-              <div key={cls.className} className="bg-white border border-gray-100 rounded-xl p-4 overflow-x-auto">
-                <h2 className="text-lg font-bold mb-3">{cls.className}</h2>
+            <>
+            <label className="relative block">
+              <span className="sr-only">Search gradebook classes</span>
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+              <input type="search" value={gradebookSearch} onChange={(e) => setGradebookSearch(e.target.value)} placeholder="Find a class" className="min-h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100" />
+            </label>
+            {filteredGradebook.length === 0 ? (
+              <p className="rounded-2xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-500">No classes match that search.</p>
+            ) : filteredGradebook.map((cls) => (
+              <div key={cls.className} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/70 px-4 py-3">
+                  <h2 className="text-sm font-extrabold text-ink">{cls.className}</h2>
+                  <span className="rounded-full bg-white px-2.5 py-1 text-[10px] font-bold text-slate-500 ring-1 ring-slate-200">{cls.rows.length} students</span>
+                </div>
+                <div className="overflow-x-auto p-2 sm:p-3">
                 <table className="min-w-full text-xs">
                   <thead>
-                    <tr className="border-b border-gray-200">
-                      <th className="text-left p-2 font-bold">Student</th>
+                    <tr className="border-b border-slate-200 text-slate-500">
+                      <th className="sticky left-0 bg-white p-2 text-left font-bold">Student</th>
                       {cls.assessments.map((a) => (
-                        <th key={a._id} className="text-center p-2 font-bold">{a.title}<br /><span className="text-[10px] text-gray-400">/{a.totalPoints}</span></th>
+                        <th key={a._id} className="min-w-24 p-2 text-center font-bold">{a.title}<br /><span className="text-[10px] font-medium text-slate-400">/{a.totalPoints}</span></th>
                       ))}
                       <th className="text-center p-2 font-bold">Cumulative</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {cls.rows.map((r) => (
-                      <tr key={r.studentId} className="border-b border-gray-100">
-                        <td className="p-2 font-semibold">{r.studentName}</td>
+                    {cls.rows.map((r, index) => (
+                      <tr key={r.studentId} className={`border-b border-slate-100 ${index % 2 ? "bg-slate-50/50" : "bg-white"}`}>
+                        <td className="sticky left-0 p-2 font-semibold text-slate-700">{r.studentName}</td>
                         {cls.assessments.map((a) => {
                           const g = r.grades[String(a._id)];
                           return (
-                            <td key={a._id} className="text-center p-2">
+                            <td key={a._id} className="p-2 text-center tabular-nums text-slate-600">
                               {g && g.score != null ? `${g.score}/${g.total}` : (g?.status === 'not_taken' ? '—' : '...')}
                             </td>
                           );
                         })}
-                        <td className="text-center p-2 font-bold">{r.cumulative != null ? `${r.cumulative}%` : '—'}</td>
+                        <td className="p-2 text-center font-extrabold tabular-nums text-brand-800">{r.cumulative != null ? `${r.cumulative}%` : '—'}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
+                </div>
               </div>
-            ))
+            ))}
+            </>
           )}
         </div>
       )}

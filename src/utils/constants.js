@@ -233,6 +233,8 @@ export const TEACHER_ROUTES = {
   gradesFor: (className) => `/teacher/grades/${encodeURIComponent(className ?? '')}`,
   records: '/teacher/records',
   recordsFor: (className) => `/teacher/records/${encodeURIComponent(className ?? '')}`,
+  teacherReview: '/teacher/records/review',
+  teacherReviewCard: (recordId) => `/teacher/records/review/${encodeURIComponent(recordId ?? '')}`,
   schedule: '/teacher/schedule',
   timetables: '/teacher/timetables',
   lessonNotes: '/teacher/lesson-notes',

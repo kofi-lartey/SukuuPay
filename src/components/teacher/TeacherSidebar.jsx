@@ -101,6 +101,13 @@ const NAV_ITEMS = [
     description: 'Compile and review report cards.',
   },
   {
+    key: 'teacherReview',
+    label: 'Report Card Review',
+    to: TEACHER_ROUTES.teacherReview,
+    icon: FileText,
+    description: 'Preview compiled report cards before publication.',
+  },
+  {
     key: 'lms',
     label: 'LMS',
     to: TEACHER_ROUTES.lms,

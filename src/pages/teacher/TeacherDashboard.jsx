@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CheckCircle2, MapPin, CalendarCheck, ClipboardList, FileText, Users, ArrowRight, Clock, ChevronRight } from 'lucide-react';
+import { CalendarCheck, ClipboardList, FileText, Users, ArrowRight, Clock, ChevronRight, LayoutDashboard } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useTeacherDashboard, useMySchedule } from '../../hooks/teacher/useDashboard';
 import { useMyClasses } from '../../hooks/teacher/useMyClasses';
@@ -13,6 +13,7 @@ import { useToast } from '../../hooks/useToast';
 import apiClient from '../../services/teacher/apiClient';
 import { CurrentPeriodWidget } from '../../components/teacher/CurrentPeriodWidget';
 import { acceptCurrentPeriod } from '../../services/teacher/attendance';
+import TeacherPageHeader from '../../components/teacher/TeacherPageHeader';
 
 const QUICK_ACTIONS = [
   { key: 'attendance', label: 'Take Attendance', to: TEACHER_ROUTES.attendance, icon: CalendarCheck },
@@ -129,30 +130,14 @@ const TeacherDashboard = () => {
 
   return (
     <div className="space-y-6">
-      {/*
-        The greeting panel, in brand rather than sky.
-
-        The sky tint was the last one in the portal: the shell refactor moved the
-        rail, top bar and bottom bar to `brand-700`, and this card was the one
-        surface a teacher sees *first* on the dashboard still in the old palette.
-      */}
-      <div className="rounded-2xl border border-brand-200/60 bg-brand-50 p-4">
-        <p className="text-[17px] font-extrabold tracking-tight text-brand-900">
-          {/*
-            `firstNameOf`, not `name.split(' ')[0]`.
-
-            A Ghanaian teacher's name on a register is routinely written "Sir
-            Ciblah" or "Madam Ama" — an honorific and a name in one field. Taking
-            the first token greated "Good afternoon, Sir", which is the product
-            addressing the title rather than the person, in the one place it is
-            speaking *to* somebody rather than listing them.
-          */}
-          {greeting}, {firstNameOf(user?.name) || 'Teacher'}
-        </p>
-        <p className="mt-1 text-[13px] font-semibold text-brand-800/80">
-          {isWeekend ? 'Weekend — no classes today' : `${classCount} classes today · ${pendingAttendance} attendance pending`}
-        </p>
-      </div>
+      <TeacherPageHeader
+        title={`${greeting}, ${firstNameOf(user?.name) || 'Teacher'}`}
+        description={isWeekend
+          ? 'Weekend — no classes today.'
+          : `${classCount} ${classCount === 1 ? 'class' : 'classes'} today · ${pendingAttendance} attendance pending`
+        }
+        icon={LayoutDashboard}
+      />
 
       {/* Current period punctuality widget */}
       {currentPeriod ? (
@@ -161,14 +146,14 @@ const TeacherDashboard = () => {
 
       {/* Quick actions */}
       <section>
-        <div className="grid grid-cols-4 gap-2">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {QUICK_ACTIONS.map((action) => (
             <Link
               key={action.key}
               to={action.to}
-              className="flex flex-col items-center gap-2 rounded-2xl border border-slate-200/80 bg-white p-3 text-center transition-colors hover:border-sky-200 hover:bg-sky-50"
+              className="group flex min-h-28 flex-col items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white p-3 text-center shadow-sm transition-all hover:-translate-y-0.5 hover:border-brand-200 hover:shadow-md"
             >
-              <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-sky-100 text-sky-700">
+              <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-50 text-brand-700 transition-colors group-hover:bg-brand-100">
                 <action.icon className="h-5 w-5" aria-hidden="true" />
               </span>
               <span className="text-[11px] font-extrabold leading-tight text-slate-700">
@@ -184,7 +169,7 @@ const TeacherDashboard = () => {
       <section>
         <div className="mb-2 flex items-center justify-between">
           <h2 className="text-[14px] font-extrabold text-ink">My classes</h2>
-          <Link to={TEACHER_ROUTES.classes} className="py-2 text-[11.5px] font-extrabold text-sky-700 hover:underline">
+          <Link to={TEACHER_ROUTES.classes} className="py-2 text-[11.5px] font-extrabold text-brand-700 hover:underline">
             View all
           </Link>
         </div>
@@ -206,9 +191,9 @@ const TeacherDashboard = () => {
               <li key={c.className}>
                 <Link
                   to={TEACHER_ROUTES.classDetail(c.className)}
-                  className="flex items-center gap-3 rounded-xl border border-slate-200/80 bg-white p-3 transition-colors hover:border-sky-200 hover:bg-sky-50"
+                  className="group flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-sm transition-all hover:border-brand-200 hover:shadow-md"
                 >
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-100 text-sky-700">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700">
                     <Users className="h-5 w-5" aria-hidden="true" />
                   </span>
                   <div className="min-w-0 flex-1">
@@ -217,7 +202,7 @@ const TeacherDashboard = () => {
                        {c.subjects?.length ? c.subjects.join(', ') : 'Class teacher'} · {c.studentCount} students
                     </p>
                   </div>
-                  <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
+                  <ChevronRight className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-brand-700" aria-hidden="true" />
                 </Link>
               </li>
             ))}
@@ -229,7 +214,7 @@ const TeacherDashboard = () => {
       <section>
         <div className="mb-2 flex items-center justify-between">
           <h2 className="text-[14px] font-extrabold text-ink">Today&rsquo;s schedule</h2>
-          <Link to={TEACHER_ROUTES.schedule} className="py-2 text-[11.5px] font-extrabold text-sky-700 hover:underline">
+          <Link to={TEACHER_ROUTES.schedule} className="py-2 text-[11.5px] font-extrabold text-brand-700 hover:underline">
             View all
           </Link>
         </div>
@@ -250,7 +235,7 @@ const TeacherDashboard = () => {
             {schedule.slice(0, 4).map((period) => (
               <li
                 key={`${period.className}-${period.subject}-${period.startTime}`}
-                className="flex items-center gap-3 rounded-xl border border-slate-200/80 bg-white p-3"
+                className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-sm sm:flex-nowrap"
               >
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[13.5px] font-extrabold text-ink">
@@ -267,7 +252,7 @@ const TeacherDashboard = () => {
                   <div className="flex shrink-0 items-center gap-2">
                     <Link
                       to={TEACHER_ROUTES.attendanceFor(period.className)}
-                      className="flex min-h-[44px] items-center rounded-lg bg-emerald-600 px-3 text-[11.5px] font-extrabold text-white hover:bg-emerald-700"
+                      className="flex min-h-[44px] items-center rounded-lg bg-brand-700 px-3 text-[11.5px] font-extrabold text-white hover:bg-brand-800"
                     >
                       Accept
                     </Link>
@@ -309,4 +294,3 @@ const TeacherDashboard = () => {
 };
 
 export default TeacherDashboard;
-

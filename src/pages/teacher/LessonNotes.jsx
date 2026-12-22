@@ -1,6 +1,6 @@
 import { useMemo, useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ChevronRight } from 'lucide-react';
+import { CalendarCheck2, ChevronRight } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import useToast from '../../hooks/useToast';
 import { fetchTerms } from '../../services/lessonPlan/terms';
@@ -43,6 +43,8 @@ const STATUS_CONFIG = {
   },
 };
 
+const normalizeStatus = (status) => String(status || '').trim().toLowerCase();
+
 const clipPathFor = (shape) => {
   switch (shape) {
     case 'triangle':
@@ -55,7 +57,7 @@ const clipPathFor = (shape) => {
 };
 
 const StatusPill = ({ status }) => {
-  const cfg = STATUS_CONFIG[status] || STATUS_CONFIG['not started'];
+  const cfg = STATUS_CONFIG[normalizeStatus(status)] || STATUS_CONFIG['not started'];
   const shapeStyle = clipPathFor(cfg.shape);
   const base =
     'inline-flex items-center justify-center min-w-[70px] text-[11px] font-extrabold uppercase tracking-tighter px-2.5 py-1 ' +
@@ -91,7 +93,7 @@ const LessonNotes = () => {
   const [currentTerm, setCurrentTerm] = useState(null);
   const [weeks, setWeeks] = useState([]);
   const [selectedWeek, setSelectedWeek] = useState(null);
-  const [plans, setPlans] = useState([]);
+  const [termPlans, setTermPlans] = useState([]);
   const [assignedClasses, setAssignedClasses] = useState([]);
   const [subjects, setSubjects] = useState([]);
   const [selectedClass, setSelectedClass] = useState(null);
@@ -178,16 +180,15 @@ const LessonNotes = () => {
     loadClasses();
   }, []);
 
-  // ── My lesson plans for the selected term + week ──
+  // ── Load plans for the selected term; the list below filters by week locally. ──
   useEffect(() => {
     const loadPlans = async () => {
-      if (!currentTerm || !selectedWeek) return;
+      if (!currentTerm) return;
       setLoading(true);
       setErr(null);
       try {
         const plansRes = await fetchMyLessonPlans({
           termId: currentTerm._id,
-          weekNumber: selectedWeek.number,
         });
 
         const planList = Array.isArray(plansRes?.data?.plans)
@@ -199,7 +200,7 @@ const LessonNotes = () => {
               : Array.isArray(plansRes)
                 ? plansRes
                 : [];
-        setPlans(planList);
+        setTermPlans(planList);
       } catch (error) {
         setErr(error.message || 'Lesson plans could not be loaded.');
         toast.error(error.message || 'Lesson plans could not be loaded.');
@@ -208,16 +209,26 @@ const LessonNotes = () => {
       }
     };
     loadPlans();
-  }, [currentTerm, selectedWeek]);
+  }, [currentTerm]);
 
-  // Auth role check: this page is for teachers only.
-  if (!user || user.role !== 'teacher') {
-    return null;
-  }
-
-  const submittedCount = plans.filter(
-    (p) => p.status === 'submitted' || p.status === 'approved'
-  ).length;
+  const plans = useMemo(
+    () => termPlans.filter((plan) => Number(plan.weekNumber) === Number(selectedWeek?.number)),
+    [termPlans, selectedWeek]
+  );
+  const availableWeekNumbers = new Set(weeks.map((week) => Number(week.number)));
+  const submittedWeekCount = new Set(
+    termPlans
+      .filter(
+        (plan) =>
+          ['submitted', 'approved'].includes(normalizeStatus(plan.status)) &&
+          availableWeekNumbers.has(Number(plan.weekNumber))
+      )
+      .map((plan) => Number(plan.weekNumber))
+  ).size;
+  const totalWeeks = weeks.length;
+  const submittedPercent = totalWeeks
+    ? Math.min(100, Math.round((submittedWeekCount / totalWeeks) * 100))
+    : 0;
   const totalCount = plans.length;
 
   const hasAssignments = assignedClasses.length > 0 || subjects.length > 0;
@@ -230,8 +241,9 @@ const LessonNotes = () => {
       entry.push({
         subjectName: plan.subjectId?.name || 'Unnamed subject',
         subjectId: plan.subjectId?._id || plan.subjectId,
-        status: plan.status,
+        status: normalizeStatus(plan.status),
         planId: plan._id,
+        reviewComment: plan.reviewComment?.trim() || '',
       });
       map.set(className, entry);
     }
@@ -250,6 +262,11 @@ const LessonNotes = () => {
     const filtered = subjects.filter((s) => classSubjects.has(s.name));
     return filtered.length > 0 ? filtered : subjects;
   }, [selectedClass, subjects]);
+
+  // Auth role check: this page is for teachers only.
+  if (!user || user.role !== 'teacher') {
+    return null;
+  }
 
   const openSelectedLessonNote = () => {
     if (!selectedClass || !selectedSubject) return;
@@ -286,110 +303,133 @@ const LessonNotes = () => {
   return (
     <div className="min-h-screen bg-[var(--lesson-notes-bg)] font-publicSans text-[var(--lesson-notes-ink)]">
       <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-        <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
-          <div>
-            <h1 className="font-bitter text-[22px] font-bold tracking-tight">Lesson Notes</h1>
-            <p className="mt-1 text-[13px] text-[var(--lesson-notes-muted)]">
-              Pick a week, then open a class and subject to draft or review its plan.
-            </p>
-          </div>
-          <div className="flex items-center gap-3">
-            <p className="hidden sm:block text-[13px] font-semibold text-[var(--lesson-notes-muted)]">
-              Week
-            </p>
-            <select
-              value={selectedWeek?.number ?? ''}
-              onChange={(e) => {
-                const week = weeks.find((w) => String(w.number) === e.target.value);
-                if (week) setSelectedWeek(week);
-              }}
-              disabled={!weeks.length}
-              aria-label="Select week"
-              className="min-h-[40px] rounded-xl border border-[var(--lesson-notes-line)] bg-[var(--lesson-notes-surface)] px-3 py-2 text-[13px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-[#d9a400]"
-            >
-              {weeks.map((week) => (
-                <option key={week.number} value={week.number}>
-                  Week {week.number} &middot; ends {formatDate(week.endingDate)}
-                </option>
-              ))}
-            </select>
+        <div className="overflow-hidden rounded-3xl bg-gradient-to-br from-[#0d6b3b] via-[#0b5b32] to-[#073d24] px-5 py-6 text-white shadow-lg shadow-[#0d6b3b]/10 sm:px-7 sm:py-7">
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-white/65">
+                Teacher workspace
+              </p>
+              <h1 className="mt-2 font-bitter text-2xl font-bold tracking-tight sm:text-3xl">Lesson Notes</h1>
+              <p className="mt-2 max-w-xl text-[13px] leading-relaxed text-white/75">
+                Plan lessons by week, keep track of your submissions, and review admin feedback.
+              </p>
+            </div>
+            <label className="flex flex-col gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.14em] text-white/70">
+              Academic week
+              <select
+                value={selectedWeek?.number ?? ''}
+                onChange={(e) => {
+                  const week = weeks.find((w) => String(w.number) === e.target.value);
+                  if (week) setSelectedWeek(week);
+                }}
+                disabled={!weeks.length}
+                aria-label="Select week"
+                className="min-h-[42px] min-w-[220px] rounded-xl border border-white/20 bg-white/10 px-3 text-[13px] font-bold normal-case tracking-normal text-white outline-none transition hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-[#d9a400] [&>option]:text-[#1c2420]"
+              >
+                {weeks.map((week) => (
+                  <option key={week.number} value={week.number}>
+                    Week {week.number}{week.endingDate ? ` · ends ${formatDate(week.endingDate)}` : ''}
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
         </div>
 
         {/* Class + subject selector */}
-        <div className="mt-4 flex flex-wrap items-center gap-3">
-          <label className="text-[13px] font-semibold text-[var(--lesson-notes-muted)]">
-            Class
-          </label>
-          <select
-            value={selectedClass?.className ?? ""}
-            onChange={(e) => {
-              const cls = assignedClasses.find((c) => c.className === e.target.value);
-              if (cls) {
-                setSelectedClass(cls);
-                setSelectedSubject(null);
-              }
-            }}
-            disabled={!assignedClasses.length}
-            aria-label="Select class"
-            className="min-h-[40px] rounded-xl border border-[var(--lesson-notes-line)] bg-[var(--lesson-notes-surface)] px-3 py-2 text-[13px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-[#d9a400]"
-          >
-            <option value="">Select a class</option>
-            {assignedClasses.map((cls) => (
-              <option key={cls.className} value={cls.className}>
-                {cls.className}
-              </option>
-            ))}
-          </select>
+        <div className="mt-5 rounded-2xl border border-[var(--lesson-notes-line)] bg-white p-4 shadow-sm sm:p-5">
+          <div className="mb-3">
+            <h2 className="text-sm font-bold text-[var(--lesson-notes-ink)]">Start or continue a lesson note</h2>
+            <p className="mt-1 text-xs text-[var(--lesson-notes-muted)]">Choose an assigned class and subject for Week {selectedWeek?.number}.</p>
+          </div>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+            <label className="flex flex-1 flex-col gap-1.5 text-[11px] font-bold text-[var(--lesson-notes-muted)]">
+              Class
+              <select
+                value={selectedClass?.className ?? ""}
+                onChange={(e) => {
+                  const cls = assignedClasses.find((c) => c.className === e.target.value);
+                  if (cls) {
+                    setSelectedClass(cls);
+                    setSelectedSubject(null);
+                  }
+                }}
+                disabled={!assignedClasses.length}
+                aria-label="Select class"
+                className="min-h-[42px] rounded-xl border border-[var(--lesson-notes-line)] bg-[var(--lesson-notes-surface)] px-3 text-[13px] font-semibold text-[var(--lesson-notes-ink)] outline-none focus-visible:ring-2 focus-visible:ring-[#d9a400]"
+              >
+                <option value="">Select a class</option>
+                {assignedClasses.map((cls) => (
+                  <option key={cls.className} value={cls.className}>{cls.className}</option>
+                ))}
+              </select>
+            </label>
 
-          <label className="text-[13px] font-semibold text-[var(--lesson-notes-muted)]">
-            Subject
-          </label>
-          <select
-            value={selectedSubject?._id ?? ""}
-            onChange={(e) => {
-              const subj = subjects.find((s) => String(s._id) === e.target.value);
-              if (subj) setSelectedSubject(subj);
-            }}
-            disabled={subjectsByClass.length === 0}
-            aria-label="Select subject"
-            className="min-h-[40px] rounded-xl border border-[var(--lesson-notes-line)] bg-[var(--lesson-notes-surface)] px-3 py-2 text-[13px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-[#d9a400]"
-          >
-            <option value="">Select a subject</option>
-            {subjectsByClass.map((subj) => (
-              <option key={subj._id} value={subj._id}>
-                {subj.name}
-              </option>
-            ))}
-          </select>
+            <label className="flex flex-1 flex-col gap-1.5 text-[11px] font-bold text-[var(--lesson-notes-muted)]">
+              Subject
+              <select
+                value={selectedSubject?._id ?? ""}
+                onChange={(e) => {
+                  const subj = subjects.find((s) => String(s._id) === e.target.value);
+                  if (subj) setSelectedSubject(subj);
+                }}
+                disabled={subjectsByClass.length === 0}
+                aria-label="Select subject"
+                className="min-h-[42px] rounded-xl border border-[var(--lesson-notes-line)] bg-[var(--lesson-notes-surface)] px-3 text-[13px] font-semibold text-[var(--lesson-notes-ink)] outline-none focus-visible:ring-2 focus-visible:ring-[#d9a400]"
+              >
+                <option value="">Select a subject</option>
+                {subjectsByClass.map((subj) => (
+                  <option key={subj._id} value={subj._id}>{subj.name}</option>
+                ))}
+              </select>
+            </label>
 
-          <button
-            type="button"
-            onClick={openSelectedLessonNote}
-            disabled={!selectedClass || !selectedSubject}
-            className="rounded-xl border border-transparent bg-[#0d6b3b] px-4 py-2 text-[13px] font-semibold text-white hover:bg-[#0a522e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d9a400] disabled:opacity-60"
-          >
-            Open lesson note
-          </button>
+            <button
+              type="button"
+              onClick={openSelectedLessonNote}
+              disabled={!selectedClass || !selectedSubject}
+              className="min-h-[42px] rounded-xl bg-[#0d6b3b] px-5 text-[13px] font-bold text-white shadow-sm transition hover:bg-[#0a522e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d9a400] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Open lesson note
+            </button>
+          </div>
         </div>
 
         {/* Progress bar */}
-        <div className="mt-4 rounded-2xl border border-[var(--lesson-notes-line)] bg-[var(--lesson-notes-surface)] p-4">
-          <div className="flex items-center justify-between">
-            <p className="text-[13px] font-semibold">
-              {submittedCount} of {totalCount} submitted this week
-            </p>
-            <p className="text-[12px] text-[var(--lesson-notes-muted)]">
-              {totalCount ? Math.round((submittedCount / totalCount) * 100) : 0}%
-            </p>
+        <section className="mt-5 overflow-hidden rounded-2xl border border-[#dce8df] bg-gradient-to-br from-white to-[#f2f8f3] p-4 shadow-sm sm:p-5" aria-label="Term submission progress">
+          <div className="flex items-start gap-4">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#e3f2e8] text-[#0d6b3b]">
+              <CalendarCheck2 className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <div>
+                  <p className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#657168]">Term progress</p>
+                  <p className="mt-1 text-sm font-bold text-[#1c2420]">
+                    {submittedWeekCount} of {totalWeeks} weeks submitted
+                  </p>
+                </div>
+                <p className="font-bitter text-2xl font-bold text-[#0d6b3b]">{submittedPercent}%</p>
+              </div>
+              <div
+                role="progressbar"
+                aria-label="Weeks with a submitted or approved lesson note"
+                aria-valuemin={0}
+                aria-valuemax={totalWeeks}
+                aria-valuenow={submittedWeekCount}
+                className="mt-3 h-3 w-full overflow-hidden rounded-full bg-[#dfe8df]"
+              >
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-[#0d6b3b] to-[#37a366] transition-[width] duration-700 ease-out"
+                  style={{ width: `${submittedPercent}%` }}
+                />
+              </div>
+              <p className="mt-2 text-[11px] text-[#657168]">
+                Approved and submitted lesson notes count toward your term total.
+              </p>
+            </div>
           </div>
-          <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-[#e4ddd2]">
-            <div
-              className="h-full rounded-full bg-[#0d6b3b] transition-all duration-300"
-              style={{ width: totalCount ? (submittedCount / totalCount) * 100 : 0 }}
-            />
-          </div>
-        </div>
+        </section>
 
         {/* Class + subject list */}
         <div className="mt-6">
@@ -421,7 +461,7 @@ const LessonNotes = () => {
                     {className}
                   </h2>
                   <ul className="mt-2 space-y-1.5">
-                    {subjects.map(({ subjectName, subjectId, status, planId }) => (
+                    {subjects.map(({ subjectName, subjectId, status, planId, reviewComment }) => (
                       <li key={planId || subjectId}>
                         <Link
                           to={TEACHER_ROUTES.lessonNotesEditor(className, subjectId)}
@@ -444,6 +484,11 @@ const LessonNotes = () => {
                             <p className="mt-0.5 text-[12px] text-[var(--lesson-notes-muted)] truncate">
                               Week {selectedWeek?.number}
                             </p>
+                            {reviewComment && (
+                              <p className="mt-1 text-[12px] leading-5 text-[#a84032]">
+                                <span className="font-semibold">Admin feedback:</span> {reviewComment}
+                              </p>
+                            )}
                           </div>
                           <StatusPill status={status} />
                           <ChevronRight className="h-4 w-4 shrink-0 text-[var(--lesson-notes-muted)]" aria-hidden="true" />

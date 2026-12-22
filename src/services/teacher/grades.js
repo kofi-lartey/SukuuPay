@@ -67,3 +67,22 @@ export const compileClassReportCards = (payload) =>
  */
 export const publishClassReportCards = (payload) =>
   apiClient.post('/admin/reports/publish', payload);
+
+/**
+ * List the teacher's compiled-but-unpublished report cards (status: "review").
+ *
+ * Read-only preview: the teacher sees what will go to parents before publish.
+ * Scoped to classes the teacher is assigned to; optionally narrowed by class,
+ * term and academic year.
+ */
+export const fetchTeacherReviewCards = (params = {}) =>
+  apiClient.get('/admin/reports/teacher-review', { params });
+
+/**
+ * Read a single compiled report card for teacher preview.
+ *
+ * Read-only: returns the full card for one student so the teacher can inspect
+ * every subject, total, grade and position before publication.
+ */
+export const fetchTeacherReviewCard = (recordId) =>
+  apiClient.get(`/admin/reports/teacher-review/${encodeURIComponent(recordId)}`);

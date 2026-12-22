@@ -6,6 +6,7 @@ import { useClassRoster } from '../../hooks/teacher/useAttendance';
 import { useMyClasses } from '../../hooks/teacher/useMyClasses';
 import BulkGradeGrid from '../../components/teacher/BulkGradeGrid';
 import ClassPicker from '../../components/teacher/ClassPicker';
+import TeacherPageHeader from '../../components/teacher/TeacherPageHeader';
 import { SkeletonRow } from '../../components/parent/shared/Skeleton';
 import EmptyState from '../../components/parent/shared/EmptyState';
 import useToast from '../../hooks/useToast';
@@ -322,7 +323,12 @@ const EnterGrades = () => {
   // Reached as /teacher/grades with no class in the path: pick one first.
   if (!className) {
     return (
-      <div className="space-y-4">
+      <div className="space-y-5">
+        <TeacherPageHeader
+          title="Grades"
+          description="Choose a class to enter assessment and exam marks."
+          icon={ClipboardList}
+        />
         {loadingClasses ? (
           <div className="space-y-2">
             <SkeletonRow />
@@ -353,24 +359,26 @@ const EnterGrades = () => {
   }
 
   return (
-    <div className="space-y-4">
-      {/* Header */}
-      <div className="rounded-2xl border border-slate-200/80 bg-white p-4">
-        <p className="text-[15px] font-extrabold text-ink">{className}</p>
-        <p className="mt-0.5 text-[12.5px] text-slate-500">
+    <div className="space-y-5">
+      <TeacherPageHeader
+        title={`${className} · Grades`}
+        description={
+          <>
           The class assessment is worth {grading.classWeight}% of the terminal report and the
           exam {grading.examWeight}%. Enter every part of the class assessment and the exam
           score; the total and the grade compute automatically.
-        </p>
-      </div>
+          </>
+        }
+        icon={ClipboardList}
+      />
 
       {/* Filters */}
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2">
         <select
           value={term}
           onChange={(e) => setTerm(e.target.value)}
           aria-label="Term"
-          className="min-h-[44px] rounded-xl border border-slate-200 px-3 py-2.5 text-[13px]"
+          className="min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-[13px] font-semibold outline-none transition focus:border-brand-500 focus:bg-white focus:ring-2 focus:ring-brand-100"
         >
           {TERMS.map((t) => (
             <option key={t}>{t}</option>
@@ -380,7 +388,7 @@ const EnterGrades = () => {
           value={subject}
           onChange={(e) => handleSubjectChange(e.target.value)}
           aria-label="Subject"
-          className="min-h-[44px] rounded-xl border border-slate-200 px-3 py-2.5 text-[13px]"
+          className="min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-[13px] font-semibold outline-none transition focus:border-brand-500 focus:bg-white focus:ring-2 focus:ring-brand-100"
         >
           <option value="">Select subject…</option>
           {allSubjectOptions.map((opt) => (
@@ -393,7 +401,7 @@ const EnterGrades = () => {
       </div>
 
       {/* Stats */}
-      <div className="rounded-2xl border border-slate-200/80 bg-white p-3">
+      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="flex items-center justify-between">
           <p className="text-[12.5px] font-extrabold text-ink">
             {stats.count} of {roster?.length || 0} entered
@@ -404,7 +412,7 @@ const EnterGrades = () => {
         </div>
         <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
           <div
-            className="h-full rounded-full bg-sky-600 transition-all"
+            className="h-full rounded-full bg-brand-600 transition-all"
             style={{ width: `${roster?.length ? (stats.count / roster.length) * 100 : 0}%` }}
           />
         </div>
@@ -429,7 +437,7 @@ const EnterGrades = () => {
           description="Check with your school administrator."
         />
       ) : (
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-4">
+        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4">
           <BulkGradeGrid
             students={roster}
             values={values}
@@ -444,7 +452,7 @@ const EnterGrades = () => {
         <div className="flex items-center justify-between gap-3">
           <Link
             to={TEACHER_ROUTES.recordsFor(className)}
-            className="flex min-h-[44px] items-center px-1 text-[12px] font-extrabold text-sky-700 hover:underline"
+            className="flex min-h-[44px] items-center px-1 text-[12px] font-extrabold text-brand-700 hover:underline"
           >
             Compile reports
           </Link>
@@ -452,7 +460,7 @@ const EnterGrades = () => {
             type="button"
             onClick={handleSave}
             disabled={save.isPending || !subject.trim()}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-sky-600 px-4 text-[13.5px] font-extrabold text-white transition-colors hover:bg-sky-700 disabled:opacity-50"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-brand-700 px-4 text-[13.5px] font-extrabold text-white transition-colors hover:bg-brand-800 disabled:opacity-50"
           >
             <Save className="h-4 w-4" aria-hidden="true" />
             {save.isPending ? 'Saving…' : 'Save all grades'}

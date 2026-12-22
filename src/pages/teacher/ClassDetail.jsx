@@ -6,6 +6,7 @@ import { useClassRoster } from '../../hooks/teacher/useAttendance';
 import { TEACHER_ROUTES } from '../../utils/constants';
 import GradePill from '../../components/teacher/GradePill';
 import ErrorBanner from '../../components/parent/shared/ErrorBanner';
+import TeacherPageHeader from '../../components/teacher/TeacherPageHeader';
 
 const TERMS = ['Term 1', 'Term 2', 'Term 3'];
 
@@ -54,19 +55,19 @@ const ClassDetail = () => {
   return (
     <div className="space-y-5">
       {/* Header */}
-      <div className="rounded-2xl border border-slate-200/80 bg-white p-5">
-        <div className="flex items-center gap-3">
-          <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-sky-100 text-sky-700">
-            <Users className="h-6 w-6" aria-hidden="true" />
+      <TeacherPageHeader
+        title={className}
+        description={loadingRoster ? 'Loading your class roster…' : 'Review class performance and open the tools for this class.'}
+        icon={Users}
+      >
+        {!loadingRoster && (
+          <span className="rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-bold text-white">
+            {roster?.length || 0} students
           </span>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-[17px] font-extrabold tracking-tight text-ink">{className}</p>
-            <p className="text-[12.5px] text-slate-500">
-              {loadingRoster ? 'Loading…' : `${roster?.length || 0} students`}
-            </p>
-          </div>
-        </div>
+        )}
+      </TeacherPageHeader>
 
+      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         {summaryError ? (
           <div className="mt-4">
             <ErrorBanner
@@ -77,7 +78,7 @@ const ClassDetail = () => {
         ) : loadingSummary ? (
           <div className="mt-4 h-16 animate-pulse rounded-xl bg-slate-100" />
         ) : summary ? (
-          <div className="mt-4 grid grid-cols-3 gap-3">
+          <div className="grid gap-3 sm:grid-cols-3">
             <div className="rounded-xl bg-slate-50 px-3 py-2">
               <p className="text-[10.5px] font-extrabold uppercase tracking-wider text-slate-400">
                 Average
@@ -86,7 +87,7 @@ const ClassDetail = () => {
                 {summary.average}%
               </p>
             </div>
-            <div className="rounded-xl bg-slate-50 px-3 py-2">
+            <div className="rounded-xl bg-brand-50/70 px-3 py-2">
               <p className="text-[10.5px] font-extrabold uppercase tracking-wider text-slate-400">
                 Attendance
               </p>
@@ -107,17 +108,17 @@ const ClassDetail = () => {
       </div>
 
       {/* Actions */}
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         {ACTIONS(className).map((action) => (
           <Link
             key={action.key}
             to={action.to}
-            className="flex flex-col items-center gap-2 rounded-2xl border border-slate-200/80 bg-white p-3 text-center transition-colors hover:border-sky-200 hover:bg-sky-50"
+            className="group flex flex-row items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:border-brand-200 hover:shadow-md sm:flex-col sm:items-center sm:text-center"
           >
-            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-sky-100 text-sky-700">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700">
               <action.icon className="h-5 w-5" aria-hidden="true" />
             </span>
-            <span className="text-[11px] font-extrabold leading-tight text-slate-700">
+            <span className="text-[12px] font-extrabold leading-tight text-slate-700">
               {action.label}
             </span>
           </Link>
@@ -135,7 +136,7 @@ const ClassDetail = () => {
               onClick={() => setTerm(t)}
               className={`min-h-[44px] shrink-0 rounded-full px-3.5 py-1.5 text-[12.5px] font-extrabold transition-colors ${
                 active
-                  ? 'bg-sky-600 text-white'
+                  ? 'bg-brand-700 text-white'
                   : 'border border-slate-200 bg-white text-slate-600'
               }`}
             >

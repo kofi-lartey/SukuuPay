@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, Search, Users } from 'lucide-react';
+import { CalendarCheck, CheckCircle2, Search, Users } from 'lucide-react';
 import { useParams } from 'react-router-dom';
 import {
   useClassRoster,
@@ -12,6 +12,7 @@ import StudentAttendanceRow from '../../components/teacher/StudentAttendanceRow'
 import { SkeletonRow } from '../../components/parent/shared/Skeleton';
 import EmptyState from '../../components/parent/shared/EmptyState';
 import useToast from '../../hooks/useToast';
+import TeacherPageHeader from '../../components/teacher/TeacherPageHeader';
 
 /**
  * The school's current day, as `YYYY-MM-DD`.
@@ -120,6 +121,10 @@ const TakeAttendance = () => {
     const marked = Object.values(marks).filter((m) => m.status).length;
     return { total, marked, remaining: total - marked };
   }, [roster, marks]);
+  const dateLabel = new Intl.DateTimeFormat('en-GH', {
+    dateStyle: 'full',
+    timeZone: 'Africa/Accra',
+  }).format(date ? new Date(`${date}T12:00:00Z`) : new Date());
 
   const setStudentStatus = (studentId, status) => {
     setMarks((current) => ({
@@ -172,9 +177,19 @@ const TakeAttendance = () => {
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
+      <TeacherPageHeader
+        title={className ? `Attendance · ${className}` : 'Attendance'}
+        description="Take the class register and review attendance for a selected date."
+        icon={CalendarCheck}
+      >
+        <span className="rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-bold text-white">
+          {dateLabel}
+        </span>
+      </TeacherPageHeader>
+
       {/* Filters */}
-      <div className="space-y-2">
+      <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <ClassPicker
           classes={classes || []}
           value={className}
@@ -192,7 +207,7 @@ const TakeAttendance = () => {
             placeholder="e.g. JHS 2A"
             value={className}
             onChange={(e) => setClassName(e.target.value)}
-            className="min-h-[44px] w-full rounded-xl border border-slate-200 px-3 py-2.5 text-[14px]"
+            className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-[14px] outline-none transition focus:border-brand-500 focus:bg-white focus:ring-2 focus:ring-brand-100"
           />
         ) : null}
         <input
@@ -200,13 +215,13 @@ const TakeAttendance = () => {
           aria-label="Attendance date"
           value={date}
           onChange={(e) => setDate(e.target.value)}
-          className="min-h-[44px] w-full rounded-xl border border-slate-200 px-3 py-2.5 text-[14px]"
+          className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-[14px] font-semibold outline-none transition focus:border-brand-500 focus:bg-white focus:ring-2 focus:ring-brand-100"
         />
       </div>
 
       {/* Progress + bulk actions */}
       {className && roster?.length ? (
-        <div className="space-y-3 rounded-2xl border border-slate-200/80 bg-white p-3">
+        <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
           <div className="flex items-center justify-between">
             <p className="text-[12.5px] font-extrabold text-ink">
               {stats.marked} of {stats.total} marked
@@ -221,7 +236,7 @@ const TakeAttendance = () => {
           */}
           <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
             <div
-              className="h-full rounded-full bg-sky-600 transition-all"
+              className="h-full rounded-full bg-brand-600 transition-all"
               style={{ width: `${stats.total > 0 ? (stats.marked / stats.total) * 100 : 0}%` }}
             />
           </div>
@@ -282,7 +297,7 @@ const TakeAttendance = () => {
           description="Check the class name or clear the search."
         />
       ) : (
-        <ul className="rounded-2xl border border-slate-200/80 bg-white px-4">
+        <ul className="overflow-hidden rounded-2xl border border-slate-200 bg-white px-4 shadow-sm">
           {filtered.map((student) => (
             <StudentAttendanceRow
               key={student._id}
@@ -302,7 +317,7 @@ const TakeAttendance = () => {
             type="button"
             onClick={handleSubmit}
             disabled={save.isPending || stats.marked === 0}
-            className="min-h-[44px] w-full rounded-xl bg-sky-600 text-[14px] font-extrabold text-white transition-colors hover:bg-sky-700 disabled:opacity-50"
+            className="min-h-[46px] w-full rounded-xl bg-brand-700 text-[14px] font-extrabold text-white shadow-sm transition-colors hover:bg-brand-800 disabled:opacity-50"
           >
             {save.isPending ? 'Saving…' : `Submit attendance (${stats.marked})`}
           </button>

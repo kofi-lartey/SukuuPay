@@ -124,14 +124,17 @@ import ClassDetail from './pages/teacher/ClassDetail';
 import TakeAttendance from './pages/teacher/TakeAttendance';
 import EnterGrades from './pages/teacher/EnterGrades';
 import CompileReports from './pages/teacher/CompileReports';
+import ReportCardReview from './pages/teacher/ReportCardReview';
+import ReportCardDetail from './pages/teacher/ReportCardDetail';
 import TeacherNotifications from './pages/teacher/TeacherNotifications';
 import TeacherSchedule from './pages/teacher/TeacherSchedule';
 import TeacherTimetables from './pages/teacher/Timetables';
 import TeacherLessonNotes from './pages/teacher/LessonNotes';
 import TeacherLessonNotesEditor from './pages/teacher/LessonNotesEditor';
+import LessonNoteNotification from './pages/teacher/LessonNoteNotification';
 import TeacherProfile from './pages/teacher/TeacherProfile';
 import LessonNotesReview from './pages/admin/LessonNotesReview';
-import LessonNotesReviewDetail from './pages/admin/LessonNotesReviewDetail';
+import LessonNotesReviewAccess from './pages/admin/LessonNotesReviewAccess';
 import LessonNotesTerms from './pages/admin/LessonNotesTerms';
 import LessonNotesSubjects from './pages/admin/LessonNotesSubjects';
 import StudentOverview from './pages/student/Dashboard';
@@ -375,7 +378,7 @@ function App() {
                     <Route path="lesson-notes">
                       <Route index element={<LessonNotesReview />} />
                       <Route path="review" element={<LessonNotesReview />} />
-                      <Route path="review/:planId" element={<LessonNotesReviewDetail />} />
+                      <Route path="review/:planId" element={<LessonNotesReviewAccess />} />
                       <Route path="terms" element={<LessonNotesTerms />} />
                       <Route path="subjects" element={<LessonNotesSubjects />} />
                     </Route>
@@ -522,9 +525,12 @@ function App() {
                 <Route path="grades/:className" element={<EnterGrades />} />
                 <Route path="records" element={<CompileReports />} />
                 <Route path="records/:className" element={<CompileReports />} />
+                <Route path="records/review" element={<ReportCardReview />} />
+                <Route path="records/review/:recordId" element={<ReportCardDetail />} />
                 <Route path="schedule" element={<TeacherSchedule />} />
                 <Route path="timetables" element={<TeacherTimetables />} />
                 <Route path="lesson-notes" element={<TeacherLessonNotes />} />
+                <Route path="lesson-notes/plan/:planId" element={<LessonNoteNotification />} />
                 <Route path="lesson-notes/:className/:subjectId" element={<TeacherLessonNotesEditor />} />
                 <Route path="notifications" element={<TeacherNotifications />} />
                 <Route path="lms" element={<TeacherLms />} />

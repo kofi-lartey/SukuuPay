@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { MessageSquare, Send, Users, Paperclip, Loader2 } from 'lucide-react';
+import { MessageSquare, Send, Users, Paperclip, Loader2, ChevronRight } from 'lucide-react';
 import AudioRecorder from '../../components/parent/AudioRecorder';
 import { fetchTeacherStudents, fetchTeacherStudentMessages, sendTeacherStudentMessage, editTeacherStudentMessage, deleteTeacherStudentMessage } from '../../services/teacher/students';
 import { useToast } from '../../hooks/useToast';
+import TeacherPageHeader from '../../components/teacher/TeacherPageHeader';
 
 const TeacherStudents = () => {
   const toast = useToast();
@@ -99,66 +100,117 @@ const TeacherStudents = () => {
   };
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto">
-      <div className="flex items-center gap-3">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-50 text-amber-700">
-          <Users className="h-5 w-5" />
-        </div>
-        <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-ink">My Students</h1>
-          <p className="text-[13px] font-semibold text-slate-500">Students assigned to you</p>
-        </div>
-      </div>
+    <div className="mx-auto max-w-7xl space-y-5">
+      <TeacherPageHeader
+        title="My Students"
+        description="Find a student and continue your conversation with them."
+        icon={Users}
+      >
+        {!loading && !error && (
+          <span className="rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-bold text-white">
+            {students.length} {students.length === 1 ? 'student' : 'students'}
+          </span>
+        )}
+      </TeacherPageHeader>
 
       {loading ? (
-        <div className="flex items-center justify-center h-40"><Loader2 className="h-5 w-5 animate-spin text-slate-500" /></div>
+        <div className="flex min-h-56 flex-col items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-white text-sm font-semibold text-slate-500 shadow-sm">
+          <Loader2 className="h-6 w-6 animate-spin text-brand-700" aria-hidden="true" />
+          Loading your students…
+        </div>
       ) : error ? (
-        <div className="text-red-600 text-sm">{error}</div>
+        <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm font-semibold text-rose-700">
+          {error}
+        </div>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-          <div className="lg:col-span-1 rounded-2xl border border-slate-200 bg-white p-3 space-y-2 max-h-[70vh] overflow-auto">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3 lg:items-start">
+          <section aria-label="Student list" className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm lg:col-span-1">
+            <div className="border-b border-slate-100 bg-slate-50/70 px-4 py-3">
+              <h2 className="text-sm font-extrabold text-ink">Your students</h2>
+              <p className="mt-0.5 text-xs text-slate-500">Select a student to open messages</p>
+            </div>
             {students.length === 0 ? (
-              <p className="text-sm text-slate-500 p-3">No students assigned.</p>
-            ) : students.map((s) => {
+              <div className="px-4 py-8 text-center">
+                <span className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-slate-500">
+                  <Users className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <p className="mt-3 text-sm font-bold text-ink">No students assigned</p>
+                <p className="mt-1 text-xs text-slate-500">Students assigned to you will appear here.</p>
+              </div>
+            ) : (
+            <ul className="max-h-[45vh] space-y-1 overflow-y-auto p-2 lg:max-h-[68vh]">
+            {students.map((s) => {
               const id = s.id || s._id || s.studentId;
               const active = studentId === id;
+              const name = s.name || s.studentName || 'Student';
               return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => setSelected(s)}
-                  className={`w-full text-left rounded-xl px-3 py-2.5 border ${active ? 'border-brand-700 bg-brand-50' : 'border-slate-200 hover:bg-slate-50'}`}
-                >
-                  <p className="text-sm font-bold text-ink">{s.name || s.studentName}</p>
-                  <p className="text-xs text-slate-500">{s.className || s.studentClass || ''}</p>
-                </button>
+                <li key={id}>
+                  <button
+                    type="button"
+                    onClick={() => setSelected(s)}
+                    aria-current={active ? 'true' : undefined}
+                    className={`group flex w-full items-center gap-3 rounded-xl border p-3 text-left transition-colors ${
+                      active
+                        ? 'border-brand-200 bg-brand-50'
+                        : 'border-transparent hover:border-slate-200 hover:bg-slate-50'
+                    }`}
+                  >
+                    <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-extrabold ${
+                      active ? 'bg-brand-700 text-white' : 'bg-slate-100 text-slate-600'
+                    }`}>
+                      {name.trim().charAt(0).toUpperCase()}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-extrabold text-ink">{name}</span>
+                      <span className="mt-0.5 block truncate text-xs text-slate-500">{s.className || s.studentClass || 'Class not set'}</span>
+                    </span>
+                    <ChevronRight className={`h-4 w-4 shrink-0 transition-colors ${
+                      active ? 'text-brand-700' : 'text-slate-400 group-hover:text-slate-600'
+                    }`} aria-hidden="true" />
+                  </button>
+                </li>
               );
             })}
-          </div>
+            </ul>
+            )}
+          </section>
 
-          <div className="lg:col-span-2 rounded-2xl border border-slate-200 bg-white p-4 flex flex-col min-h-[60vh]">
+          <section aria-label="Student messages" className="flex min-h-[60vh] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm lg:col-span-2">
             {!selected ? (
-              <div className="flex-1 flex items-center justify-center text-slate-500 text-sm">
-                <MessageSquare className="h-5 w-5 mr-2" /> Select a student to message
+              <div className="flex flex-1 flex-col items-center justify-center px-5 py-12 text-center">
+                <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-50 text-brand-700">
+                  <MessageSquare className="h-6 w-6" aria-hidden="true" />
+                </span>
+                <h2 className="mt-4 text-base font-extrabold text-ink">Your conversations</h2>
+                <p className="mt-1 max-w-xs text-sm text-slate-500">Choose a student from the list to view messages and send a reply.</p>
               </div>
             ) : (
               <>
-                <div className="border-b border-slate-100 pb-3 mb-3">
-                  <p className="font-bold text-ink">{selected.name || selected.studentName}</p>
-                  <p className="text-xs text-slate-500">{selected.className || selected.studentClass}</p>
+                <div className="flex items-center gap-3 border-b border-slate-100 bg-slate-50/60 px-4 py-3">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-100 text-sm font-extrabold text-brand-800">
+                    {(selected.name || selected.studentName || 'S').trim().charAt(0).toUpperCase()}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-extrabold text-ink">{selected.name || selected.studentName}</p>
+                    <p className="truncate text-xs text-slate-500">{selected.className || selected.studentClass || 'Student'}</p>
+                  </div>
                 </div>
 
-                <div className="flex-1 overflow-auto space-y-3 mb-3">
+                <div className="flex-1 space-y-3 overflow-auto bg-slate-50/40 p-4">
                   {threadLoading && messages.length === 0 ? (
-                    <div className="flex items-center justify-center h-20"><Loader2 className="h-4 w-4 animate-spin text-slate-500" /></div>
+                    <div className="flex h-20 items-center justify-center"><Loader2 className="h-5 w-5 animate-spin text-brand-700" aria-label="Loading messages" /></div>
                   ) : messages.length === 0 ? (
-                    <p className="text-sm text-slate-500 text-center py-6">No messages yet.</p>
+                    <div className="flex h-full min-h-36 flex-col items-center justify-center text-center">
+                      <MessageSquare className="h-5 w-5 text-slate-400" aria-hidden="true" />
+                      <p className="mt-2 text-sm font-bold text-slate-600">No messages yet</p>
+                      <p className="mt-1 text-xs text-slate-500">Start the conversation below.</p>
+                    </div>
                   ) : messages.map((m) => {
                     const mine = m.senderRole === 'teacher';
                     const canModify = mine && m.createdAt && (Date.now() - new Date(m.createdAt).getTime() < 15 * 60 * 1000) && !m.deletedAt;
                     return (
                       <div key={m._id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
-                        <div className={`max-w-[80%] rounded-2xl px-3 py-2 ${mine ? 'bg-brand-700 text-white' : 'bg-slate-100 text-ink'}`}>
+                        <div className={`max-w-[88%] rounded-2xl px-3.5 py-2.5 shadow-sm sm:max-w-[80%] ${mine ? 'rounded-br-md bg-brand-700 text-white' : 'rounded-bl-md border border-slate-200 bg-white text-ink'}`}>
                           {editingId === m._id ? (
                             <div className="space-y-2">
                               <textarea
@@ -213,29 +265,29 @@ const TeacherStudents = () => {
                   })}
                 </div>
 
-                <form onSubmit={handleSend} className="space-y-3 border-t border-slate-100 pt-3">
+                <form onSubmit={handleSend} className="space-y-3 border-t border-slate-100 bg-white p-4">
                   <textarea
                     value={text}
                     onChange={(e) => setText(e.target.value)}
                     placeholder="Write a message..."
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                    className="w-full resize-y rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm outline-none transition focus:border-brand-500 focus:bg-white focus:ring-2 focus:ring-brand-100"
                     rows={2}
                   />
                   <AudioRecorder onChange={setAudio} />
                   <div className="flex items-center gap-3">
-                    <label className="inline-flex items-center gap-2 text-sm text-slate-600 cursor-pointer">
+                    <label className="inline-flex min-h-10 max-w-[65%] cursor-pointer items-center gap-2 truncate rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-600 transition hover:bg-slate-50">
                       <Paperclip className="h-4 w-4" />
                       <input
                         type="file"
                         className="hidden"
                         onChange={(e) => setFile(e.target.files?.[0] || null)}
                       />
-                      {file ? file.name : 'Attach file'}
+                      <span className="truncate">{file ? file.name : 'Attach file'}</span>
                     </label>
                     <button
                       type="submit"
                       disabled={sending}
-                      className="ml-auto inline-flex items-center gap-2 rounded-xl bg-brand-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-60"
+                      className="ml-auto inline-flex min-h-10 items-center gap-2 rounded-xl bg-brand-700 px-4 text-sm font-bold text-white shadow-sm transition hover:bg-brand-800 disabled:opacity-60"
                     >
                       <Send className="h-4 w-4" /> {sending ? 'Sending...' : 'Send'}
                     </button>
@@ -243,7 +295,7 @@ const TeacherStudents = () => {
                 </form>
               </>
             )}
-          </div>
+          </section>
         </div>
       )}
     </div>

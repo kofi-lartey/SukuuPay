@@ -1,8 +1,7 @@
 import React, { useCallback, useState, useEffect, useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   fetchReviewQueue,
-  fetchReviewPlan,
   approvePlan,
   returnPlan,
 } from '../../services/lessonPlan/review.js';
@@ -38,6 +37,7 @@ const plainText = (value = '') => String(value).replace(/<[^>]*>/g, ' ').replace
 
 const LessonNotesReview = () => {
   const toast = useToast();
+  const navigate = useNavigate();
   const [weekNumber, setWeekNumber] = useState(1);
   const [statusFilter, setStatusFilter] = useState('all');
   const [teacherFilter, setTeacherFilter] = useState('all');
@@ -166,26 +166,11 @@ const LessonNotesReview = () => {
     });
   }, [plans, statusFilter, teacherFilter]);
 
-  const selectRow = useCallback(async (plan) => {
+  const selectRow = useCallback((plan) => {
     setSelectedPlanId(plan._id);
     setSelectedPlan(plan);
-    setSelectedPlanLoading(true);
-    setSelectedPlanError('');
-    try {
-      const detail = await fetchReviewPlan(plan._id);
-      const payload = detail?.data ?? detail;
-      const fullPlan = payload?.plan ?? payload;
-      setSelectedPlan({
-        ...fullPlan,
-        ...plan,
-        lessons: payload?.lessons ?? plan.lessons ?? [],
-      });
-    } catch (error) {
-      setSelectedPlanError(error.message || 'Failed to load lesson plan.');
-    } finally {
-      setSelectedPlanLoading(false);
-    }
-  }, []);
+    navigate(ACADEMICS_ROUTES.lessonNotesReviewDetail(plan._id));
+  }, [navigate]);
 
   const handleApprove = useCallback(async () => {
     if (!selectedPlan?._id) return;
@@ -328,9 +313,9 @@ const LessonNotesReview = () => {
         })}
       </section>
 
-      {/* Split: table + detail */}
+      {/* Selecting a row opens its full review page. */}
       <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-12">
-        <section className="space-y-4 xl:col-span-5">
+        <section className="space-y-4 xl:col-span-12">
           {/* Filters */}
           <div className="rounded-2xl border border-[#e5e9e3] bg-white p-4 shadow-sm">
             <div className="flex flex-wrap items-center gap-2">
@@ -429,7 +414,7 @@ const LessonNotesReview = () => {
           </div>
         </section>
 
-        <section className="xl:col-span-7">
+        <section className="hidden">
           {selectedPlan ? (
             <div className="space-y-4 rounded-2xl border border-[#e5e9e3] bg-white p-4 shadow-sm sm:p-5">
               {selectedPlanLoading && (

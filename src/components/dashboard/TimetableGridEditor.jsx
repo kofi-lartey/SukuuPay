@@ -8,6 +8,7 @@ import { Field, SelectField } from '../common/FormField';
 import Modal from '../common/Modal';
 import { useToast } from '../../hooks/useToast';
 import { listUsers } from '../../services/user';
+import { toTimeInputValue } from '../../utils/timetableTime';
 import {
   ACADEMIC_TERMS,
   SUBJECTS,
@@ -233,7 +234,7 @@ export default function TimetableGridEditor({
               {(days[day] || []).map((period, index) => (
                 <div
                   key={index}
-                  className="grid gap-2 rounded-lg border border-slate-200 p-2 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10"
+                  className="grid grid-cols-2 gap-3 rounded-xl border border-slate-200 bg-slate-50/50 p-3 sm:grid-cols-6 lg:grid-cols-12"
                 >
                   <Field
                     label="Period"
@@ -246,7 +247,7 @@ export default function TimetableGridEditor({
                   />
                   <TimeField
                     label="Start"
-                    value={period.startTime}
+                    value={toTimeInputValue(period.startTime)}
                     disabled={!canEdit}
                     onChange={(e) =>
                       updatePeriod(day, index, 'startTime', e.target.value)
@@ -254,13 +255,13 @@ export default function TimetableGridEditor({
                   />
                   <TimeField
                     label="End"
-                    value={period.endTime}
+                    value={toTimeInputValue(period.endTime)}
                     disabled={!canEdit}
                     onChange={(e) =>
                       updatePeriod(day, index, 'endTime', e.target.value)
                     }
                   />
-                  <div className="col-span-1 sm:col-span-1 md:col-span-2 lg:col-span-2 flex flex-col sm:flex-row sm:items-end gap-2">
+                  <div className="col-span-2 flex flex-col gap-2 sm:col-span-3 sm:flex-row sm:items-end lg:col-span-3">
                     <SelectField
                       label="Subject"
                       value={period.subject}
@@ -293,7 +294,7 @@ export default function TimetableGridEditor({
                       </Button>
                     )}
                   </div>
-                  <div className="col-span-1 sm:col-span-1 md:col-span-2 lg:col-span-2 flex flex-col sm:flex-row sm:items-end gap-2">
+                  <div className="col-span-2 flex flex-col gap-2 sm:col-span-3 sm:flex-row sm:items-end lg:col-span-3">
                     <SelectField
                       label="Teacher"
                       value={
@@ -346,7 +347,7 @@ export default function TimetableGridEditor({
                         />
                       )}
                   </div>
-                  <div className="col-span-1 sm:col-span-2 md:col-span-2 lg:col-span-2 flex items-end gap-2">
+                  <div className="col-span-2 flex items-end gap-2 sm:col-span-3 lg:col-span-2">
                     <Field
                       label="Room"
                       value={period.room}
@@ -396,7 +397,7 @@ export default function TimetableGridEditor({
           </Button>
         )}
         {canEdit && onSaveDraft && (
-          <Button disabled={!hasPeriods || saving} onClick={handleSaveDraft}>
+          <Button variant="brand" disabled={!hasPeriods || saving} onClick={handleSaveDraft}>
             {saving ? 'Saving…' : 'Save draft'}
           </Button>
         )}
@@ -426,7 +427,7 @@ export default function TimetableGridEditor({
               placeholder="e.g. Mandarin"
             />
             <Button
-              variant="primary"
+              variant="brand"
               size="sm"
               disabled={!customSubjectName.trim()}
               onClick={handleAddCustomSubject}
@@ -454,7 +455,7 @@ export default function TimetableGridEditor({
                         placeholder="Subject name"
                       />
                       <Button
-                        variant="primary"
+                        variant="brand"
                         size="sm"
                         disabled={!customSubjectName.trim()}
                         onClick={() =>
