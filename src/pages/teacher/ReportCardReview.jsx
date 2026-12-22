@@ -23,19 +23,20 @@ const TERMS = ['Term 1', 'Term 2', 'Term 3'];
  * No state changes happen here: nothing is approved, rejected or published.
  * This is purely the teacher's opportunity to see what parents will read.
  */
-const ReportCardReview = () => {
+const ReportCardReview = ({ initialClassName = '', initialTerm = '', initialAcademicYear = '' }) => {
   const { className: pathClassName } = useParams();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const [term, setTerm] = useState(
-    searchParams.get('term') || 'Term 2'
+    searchParams.get('term') || initialTerm || 'Term 2'
   );
   const [academicYear, setAcademicYear] = useState(
     searchParams.get('academicYear') ||
+      initialAcademicYear ||
       `${new Date().getFullYear()}/${new Date().getFullYear() + 1}`
   );
   const [className, setClassName] = useState(
-    searchParams.get('className') || pathClassName || ''
+    searchParams.get('className') || pathClassName || initialClassName || ''
   );
   const review = useTeacherReviewCards(className, { term, academicYear });
   const toast = useToast();

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, ChevronRight, FileText, Loader2, Send } from 'lucide-react';
 import { useCompileReportCards, usePublishReportCards } from '../../hooks/teacher/useGrades';
 import { useMyClasses } from '../../hooks/teacher/useMyClasses';
@@ -9,6 +9,7 @@ import EmptyState from '../../components/parent/shared/EmptyState';
 import useToast from '../../hooks/useToast';
 import { TEACHER_ROUTES } from '../../utils/constants';
 import TeacherPageHeader from '../../components/teacher/TeacherPageHeader';
+import ReportCardReview from './ReportCardReview';
 
 const TERMS = ['Term 1', 'Term 2', 'Term 3'];
 
@@ -36,6 +37,13 @@ const TERMS = ['Term 1', 'Term 2', 'Term 3'];
 const CompileReports = () => {
   const { className } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
+  const [searchParams] = useSearchParams();
+  const [activeTab, setActiveTab] = useState(
+    location.pathname.endsWith('/review') || searchParams.get('tab') === 'review'
+      ? 'review'
+      : 'compile'
+  );
   const [term, setTerm] = useState('Term 2');
   const [academicYear, setAcademicYear] = useState(
     `${new Date().getFullYear()}/${new Date().getFullYear() + 1}`
@@ -74,15 +82,50 @@ const CompileReports = () => {
     }
   };
 
+  const tabs = (
+    <div className="flex w-full rounded-xl border border-slate-200 bg-white p-1 sm:w-auto" role="tablist" aria-label="Terminal report sections">
+      <button
+        type="button"
+        role="tab"
+        aria-selected={activeTab === 'compile'}
+        onClick={() => setActiveTab('compile')}
+        className={`flex-1 rounded-lg px-4 py-2 text-xs font-extrabold transition sm:flex-none ${
+          activeTab === 'compile'
+            ? 'bg-brand-700 text-white shadow-sm'
+            : 'text-slate-600 hover:bg-slate-50'
+        }`}
+      >
+        Compile & Publish
+      </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={activeTab === 'review'}
+        onClick={() => setActiveTab('review')}
+        className={`flex-1 rounded-lg px-4 py-2 text-xs font-extrabold transition sm:flex-none ${
+          activeTab === 'review'
+            ? 'bg-brand-700 text-white shadow-sm'
+            : 'text-slate-600 hover:bg-slate-50'
+        }`}
+      >
+        Review Cards
+      </button>
+    </div>
+  );
+
   // Reached as /teacher/records with no class in the path.
   if (!className) {
+    if (activeTab === 'review') {
+      return <ReportCardReview />;
+    }
     return (
       <div className="space-y-5">
         <TeacherPageHeader
           title="Terminal reports"
-          description="Select a class to compile its reports and prepare them for publication."
+          description="Compile grades and publish terminal reports for your classes."
           icon={FileText}
         />
+        {tabs}
         {loadingClasses ? (
           <div className="space-y-2">
             <SkeletonRow />
@@ -112,6 +155,16 @@ const CompileReports = () => {
     );
   }
 
+  if (activeTab === 'review') {
+    return (
+      <ReportCardReview
+        initialClassName={className}
+        initialTerm={term}
+        initialAcademicYear={academicYear}
+      />
+    );
+  }
+
   return (
     <div className="space-y-5">
       <TeacherPageHeader
@@ -119,6 +172,8 @@ const CompileReports = () => {
         description="Compile approved grades into report cards, then publish them for parents after review."
         icon={FileText}
       />
+
+      {tabs}
 
       <div className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2">
         <select
@@ -172,16 +227,14 @@ const CompileReports = () => {
             <span>
               {compiled.compiled} report cards compiled and ready for review.
             </span>
-            <Link
-              to={{
-                pathname: TEACHER_ROUTES.teacherReview,
-                search: `?className=${encodeURIComponent(className ?? '')}&term=${encodeURIComponent(term)}&academicYear=${encodeURIComponent(academicYear)}`,
-              }}
+            <button
+              type="button"
+              onClick={() => setActiveTab('review')}
               className="ml-2 inline-flex items-center gap-1 text-[11.5px] font-bold text-brand-700 underline-offset-4 hover:text-brand-800"
             >
               Review report cards
               <ChevronRight className="h-3 w-3" aria-hidden="true" />
-            </Link>
+            </button>
           </div>
         ) : null}
       </div>

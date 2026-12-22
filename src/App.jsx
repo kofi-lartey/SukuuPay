@@ -124,7 +124,6 @@ import ClassDetail from './pages/teacher/ClassDetail';
 import TakeAttendance from './pages/teacher/TakeAttendance';
 import EnterGrades from './pages/teacher/EnterGrades';
 import CompileReports from './pages/teacher/CompileReports';
-import ReportCardReview from './pages/teacher/ReportCardReview';
 import ReportCardDetail from './pages/teacher/ReportCardDetail';
 import TeacherNotifications from './pages/teacher/TeacherNotifications';
 import TeacherSchedule from './pages/teacher/TeacherSchedule';
@@ -525,7 +524,7 @@ function App() {
                 <Route path="grades/:className" element={<EnterGrades />} />
                 <Route path="records" element={<CompileReports />} />
                 <Route path="records/:className" element={<CompileReports />} />
-                <Route path="records/review" element={<ReportCardReview />} />
+                <Route path="records/review" element={<CompileReports />} />
                 <Route path="records/review/:recordId" element={<ReportCardDetail />} />
                 <Route path="schedule" element={<TeacherSchedule />} />
                 <Route path="timetables" element={<TeacherTimetables />} />
