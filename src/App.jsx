@@ -523,9 +523,9 @@ function App() {
                 <Route path="grades" element={<EnterGrades />} />
                 <Route path="grades/:className" element={<EnterGrades />} />
                 <Route path="records" element={<CompileReports />} />
-                <Route path="records/:className" element={<CompileReports />} />
                 <Route path="records/review" element={<CompileReports />} />
                 <Route path="records/review/:recordId" element={<ReportCardDetail />} />
+                <Route path="records/:className" element={<CompileReports />} />
                 <Route path="schedule" element={<TeacherSchedule />} />
                 <Route path="timetables" element={<TeacherTimetables />} />
                 <Route path="lesson-notes" element={<TeacherLessonNotes />} />

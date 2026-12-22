@@ -162,7 +162,12 @@ const TeacherStudents = () => {
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-extrabold text-ink">{name}</span>
-                      <span className="mt-0.5 block truncate text-xs text-slate-500">{s.className || s.studentClass || 'Class not set'}</span>
+                      <span className="mt-0.5 block truncate text-xs text-slate-500">
+                        {s.className || s.studentClass || 'Class not set'}
+                        {s.studentClass && s.className && s.studentClass !== s.className
+                          ? ` · now ${s.studentClass}`
+                          : ''}
+                      </span>
                     </span>
                     <ChevronRight className={`h-4 w-4 shrink-0 transition-colors ${
                       active ? 'text-brand-700' : 'text-slate-400 group-hover:text-slate-600'
@@ -192,7 +197,12 @@ const TeacherStudents = () => {
                   </span>
                   <div className="min-w-0">
                     <p className="truncate text-sm font-extrabold text-ink">{selected.name || selected.studentName}</p>
-                    <p className="truncate text-xs text-slate-500">{selected.className || selected.studentClass || 'Student'}</p>
+                    <p className="truncate text-xs text-slate-500">
+                    {selected.className || selected.studentClass || 'Student'}
+                    {selected.studentClass && selected.className && selected.studentClass !== selected.className
+                      ? ` · now ${selected.studentClass}`
+                      : ''}
+                  </p>
                   </div>
                 </div>
 

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, ChevronRight, FileText, Loader2, Send } from 'lucide-react';
 import { useCompileReportCards, usePublishReportCards } from '../../hooks/teacher/useGrades';
@@ -55,6 +55,22 @@ const CompileReports = () => {
   const { data: classes, isLoading: loadingClasses } = useMyClasses();
   const [compiled, setCompiled] = useState(null);
 
+  useEffect(() => {
+    const tab = searchParams.get('tab');
+    if (tab === 'review' || location.pathname.endsWith('/review')) {
+      setActiveTab('review');
+    } else {
+      setActiveTab('compile');
+    }
+  }, [location.pathname, searchParams]);
+
+  const setTab = (tab) => {
+    setActiveTab(tab);
+    const params = new URLSearchParams(searchParams);
+    params.set('tab', tab);
+    navigate(`${location.pathname}?${params.toString()}`, { replace: true });
+  };
+
   const handleCompile = async () => {
     try {
       const result = await compile.mutateAsync({
@@ -88,7 +104,7 @@ const CompileReports = () => {
         type="button"
         role="tab"
         aria-selected={activeTab === 'compile'}
-        onClick={() => setActiveTab('compile')}
+        onClick={() => setTab('compile')}
         className={`flex-1 rounded-lg px-4 py-2 text-xs font-extrabold transition sm:flex-none ${
           activeTab === 'compile'
             ? 'bg-brand-700 text-white shadow-sm'
@@ -101,7 +117,7 @@ const CompileReports = () => {
         type="button"
         role="tab"
         aria-selected={activeTab === 'review'}
-        onClick={() => setActiveTab('review')}
+        onClick={() => setTab('review')}
         className={`flex-1 rounded-lg px-4 py-2 text-xs font-extrabold transition sm:flex-none ${
           activeTab === 'review'
             ? 'bg-brand-700 text-white shadow-sm'
@@ -229,7 +245,7 @@ const CompileReports = () => {
             </span>
             <button
               type="button"
-              onClick={() => setActiveTab('review')}
+              onClick={() => setTab('review')}
               className="ml-2 inline-flex items-center gap-1 text-[11.5px] font-bold text-brand-700 underline-offset-4 hover:text-brand-800"
             >
               Review report cards

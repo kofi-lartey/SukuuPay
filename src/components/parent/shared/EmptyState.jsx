@@ -21,7 +21,17 @@ const EmptyState = ({ icon: Icon, title, description, action }) => (
         {description}
       </p>
     ) : null}
-    {action ? <div className="mt-5">{action}</div> : null}
+    {action ? (
+      <div className="mt-5">
+        <button
+          type="button"
+          onClick={action.onClick}
+          className="inline-flex items-center justify-center rounded-xl border border-brand-700 bg-brand-700 px-5 py-2.5 text-sm font-bold text-white shadow-lift transition hover:bg-brand-800"
+        >
+          {action.label}
+        </button>
+      </div>
+    ) : null}
   </div>
 );
 

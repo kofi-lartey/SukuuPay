@@ -47,6 +47,13 @@ const ReportCardReview = ({ initialClassName = '', initialTerm = '', initialAcad
     navigate(TEACHER_ROUTES.teacherReviewCard(recordId));
   };
 
+  const backToReports = (selectedClassName = '') => {
+    const path = selectedClassName
+      ? TEACHER_ROUTES.recordsFor(selectedClassName)
+      : TEACHER_ROUTES.records;
+    navigate(`${path}?tab=compile`);
+  };
+
   // The review query is intentionally disabled until a class is selected.
   // React Query reports a disabled query as pending, but it is not loading.
   if (!className) {
@@ -59,7 +66,7 @@ const ReportCardReview = ({ initialClassName = '', initialTerm = '', initialAcad
         >
           <button
             type="button"
-            onClick={() => navigate(TEACHER_ROUTES.records)}
+            onClick={() => backToReports()}
             className="inline-flex min-h-10 items-center rounded-xl border border-white/15 bg-white/10 px-3 text-xs font-bold text-white transition hover:bg-white/20"
           >
             <ArrowLeft className="mr-2 h-4 w-4" aria-hidden="true" />
@@ -105,7 +112,7 @@ const ReportCardReview = ({ initialClassName = '', initialTerm = '', initialAcad
         >
           <button
             type="button"
-            onClick={() => navigate(TEACHER_ROUTES.recordsFor(className))}
+            onClick={() => backToReports(className)}
             className="inline-flex min-h-10 items-center rounded-xl border border-white/15 bg-white/10 px-3 text-xs font-bold text-white transition hover:bg-white/20"
           >
             <ArrowLeft className="mr-2 h-4 w-4" aria-hidden="true" />
@@ -135,7 +142,7 @@ const ReportCardReview = ({ initialClassName = '', initialTerm = '', initialAcad
         >
           <button
             type="button"
-            onClick={() => navigate(TEACHER_ROUTES.recordsFor(className))}
+            onClick={() => backToReports(className)}
             className="inline-flex min-h-10 items-center rounded-xl border border-white/15 bg-white/10 px-3 text-xs font-bold text-white transition hover:bg-white/20"
           >
             <ArrowLeft className="mr-2 h-4 w-4" aria-hidden="true" />
@@ -166,7 +173,7 @@ const ReportCardReview = ({ initialClassName = '', initialTerm = '', initialAcad
       >
         <button
           type="button"
-          onClick={() => navigate(TEACHER_ROUTES.recordsFor(className))}
+          onClick={() => backToReports(className)}
           className="inline-flex min-h-10 items-center rounded-xl border border-white/15 bg-white/10 px-3 text-xs font-bold text-white transition hover:bg-white/20"
         >
           <ArrowLeft className="mr-2 h-4 w-4" aria-hidden="true" />
@@ -203,7 +210,7 @@ const ReportCardReview = ({ initialClassName = '', initialTerm = '', initialAcad
           }
           action={{
             label: 'Go to Terminal Reports',
-            onClick: () => navigate(TEACHER_ROUTES.recordsFor(className)),
+            onClick: () => backToReports(className),
           }}
         />
       ) : (
