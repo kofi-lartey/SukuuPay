@@ -351,6 +351,8 @@ const LessonNotesEditor = () => {
   const [activeDay, setActiveDay] = useState(0);
   const [boardColor, setBoardColor] = useState('c0');
   const [boardItems, setBoardItems] = useState([]);
+  const boardItemsRef = useRef(boardItems);
+  useEffect(() => { boardItemsRef.current = boardItems; }, [boardItems]);
   const [boardSelectedId, setBoardSelectedId] = useState(null);
   const [boardTarget, setBoardTarget] = useState('phase1Html');
   const [submitting, setSubmitting] = useState(false);
@@ -646,10 +648,18 @@ const LessonNotesEditor = () => {
       return;
     }
     const svg = boardToSvg();
-    const ref = phaseRefs.current[`${activeDay}-${phaseKey}`];
+    // The phase editors are mounted only on the "notes" tab, so from the Design
+    // tab their refs are null and a DOM insert would silently drop the board.
+    // Append the board image straight into the plan's persisted phase HTML so the
+    // design goes through; the notes tab renders it on the way in.
     const dataUrl = `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
     const imgHtml = `<img src="${dataUrl}" data-cid="board_${Date.now()}" style="max-width:100%;height:auto;display:block;margin:8px 0;" />`;
-    insertHtmlAtCursor(ref, imgHtml);
+    const ref = phaseRefs.current[`${activeDay}-${phaseKey}`];
+    if (ref) {
+      insertHtmlAtCursor(ref, imgHtml);
+    } else {
+      setPlanField(`lessons.${activeDay}.${phaseKey}`, (plan.lessons[activeDay]?.[phaseKey] || '') + imgHtml);
+    }
     setPlanField(`lessons.${activeDay}.boardJson`, JSON.stringify(boardItems));
   };
 
@@ -695,8 +705,10 @@ const LessonNotesEditor = () => {
       label: type === 'text' ? 'Text' : type === 'image' ? '' : undefined,
       src: type === 'image' ? null : undefined,
     };
-    setBoardItems((current) => [...current, item]);
+    const nextItems = [...boardItems, item];
+    setBoardItems(nextItems);
     setBoardSelectedId(item.id);
+    setPlanField(`lessons.${activeDay}.boardJson`, JSON.stringify(nextItems));
     scheduleSave();
   };
 
@@ -719,8 +731,10 @@ const LessonNotesEditor = () => {
           color: boardColor,
           src: reader.result,
         };
-        setBoardItems((current) => [...current, item]);
+        const nextItems = [...boardItems, item];
+        setBoardItems(nextItems);
         setBoardSelectedId(item.id);
+        setPlanField(`lessons.${activeDay}.boardJson`, JSON.stringify(nextItems));
         scheduleSave();
       };
       reader.readAsDataURL(file);
@@ -730,8 +744,10 @@ const LessonNotesEditor = () => {
 
   const handleBoardDelete = () => {
     if (!boardSelectedId) return;
-    setBoardItems((current) => current.filter((i) => i.id !== boardSelectedId));
+    const nextItems = boardItems.filter((i) => i.id !== boardSelectedId);
+    setBoardItems(nextItems);
     setBoardSelectedId(null);
+    setPlanField(`lessons.${activeDay}.boardJson`, JSON.stringify(nextItems));
     scheduleSave();
   };
 
@@ -751,7 +767,7 @@ const LessonNotesEditor = () => {
       if (!d || d.itemId !== item.id) return;
       setBoardItems((current) => current.map((i) => (i.id === item.id ? { ...i, x: d.offsetX + (ev.clientX - d.startX), y: d.offsetY + (ev.clientY - d.startY) } : i)));
     };
-    const up = () => { boardDragRef.current = null; };
+    const up = () => { boardDragRef.current = null; setPlanField(`lessons.${activeDay}.boardJson`, JSON.stringify(boardItemsRef.current)); scheduleSave(); };
     window.addEventListener('mousemove', move);
     window.addEventListener('mouseup', up, { once: true });
   };
@@ -765,7 +781,7 @@ const LessonNotesEditor = () => {
       if (!d || d.mode !== 'resize' || d.itemId !== item.id) return;
       setBoardItems((current) => current.map((i) => (i.id === item.id ? { ...i, w: Math.max(40, d.offsetW + (ev.clientX - d.startX)), h: Math.max(40, d.offsetH + (ev.clientY - d.startY)), x: d.offsetX, y: d.offsetY } : i)));
     };
-    const up = () => { boardDragRef.current = null; };
+    const up = () => { boardDragRef.current = null; setPlanField(`lessons.${activeDay}.boardJson`, JSON.stringify(boardItemsRef.current)); scheduleSave(); };
     window.addEventListener('mousemove', move);
     window.addEventListener('mouseup', up, { once: true });
   };
@@ -774,7 +790,9 @@ const LessonNotesEditor = () => {
     e.stopPropagation();
     if (item.type === 'text' || item.type === 'box' || item.type === 'oval') {
       const label = window.prompt('Edit label', item.label || '');
-      setBoardItems((current) => current.map((i) => (i.id === item.id ? { ...i, label: label !== null ? label : i.label } : i)));
+      const nextItems = boardItems.map((i) => (i.id === item.id ? { ...i, label: label !== null ? label : i.label } : i));
+      setBoardItems(nextItems);
+      setPlanField(`lessons.${activeDay}.boardJson`, JSON.stringify(nextItems));
       scheduleSave();
     }
   };
