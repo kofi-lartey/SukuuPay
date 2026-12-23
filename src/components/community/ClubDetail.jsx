@@ -29,7 +29,8 @@ const ClubDetail = ({ club, onJoin, onLeave, onOpenChat, onEdit, currentUserId }
     if (onLeave) await onLeave(club._id);
   };
 
-  const isMember = club.memberIds?.includes('me');
+  const isMember =
+    !!currentUserId && club.memberIds?.some((id) => String(id) === String(currentUserId));
   const isCreator =
     !!club.createdBy && !!currentUserId && String(club.createdBy) === String(currentUserId);
 

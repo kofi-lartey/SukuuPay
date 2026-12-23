@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import { useAuth } from './AuthContext';
 import { initializeSocket, joinSchoolCommunity } from '../utils/socket';
 import {
@@ -107,6 +107,27 @@ export const CommunityProvider = ({ children }) => {
     fetchFeed(1);
     fetchClubs();
   }, [fetchFeed, fetchClubs]);
+
+  /*
+   * Derived set of club IDs the current user has explicitly joined.
+   * `club.memberIds` mixes User and Student ObjectIds, so compare the caller's
+   * id directly against every stored id — the same comparison the backend uses
+   * in `toggleClubMembership` and `createComment`.
+   */
+  const joinedClubIds = useMemo(() => {
+    const uid = user?._id;
+    if (!uid) return new Set();
+    return new Set(
+      (clubs || [])
+        .filter((c) => (c.memberIds || []).some((id) => String(id) === String(uid)))
+        .map((c) => c._id),
+    );
+  }, [clubs, user?._id]);
+
+  const isClubMember = useCallback(
+    (clubId) => joinedClubIds.has(String(clubId)),
+    [joinedClubIds],
+  );
 
   const handleNewPost = useCallback(async (payload) => {
     if (!user?._id || !user?.schoolId) {
@@ -273,6 +294,8 @@ export const CommunityProvider = ({ children }) => {
     handleRsvpEvent,
     fetchEvents,
     user,
+    joinedClubIds,
+    isClubMember,
   };
 
   return <CommunityContext.Provider value={value}>{children}</CommunityContext.Provider>;

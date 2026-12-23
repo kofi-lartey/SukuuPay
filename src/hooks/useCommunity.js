@@ -27,7 +27,7 @@ export const useClubChat = (clubId) => {
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(false);
 
-  const { handleAddComment, handleUpdateComment, handleDeleteComment, user } = useCommunity();
+  const { handleAddComment, handleUpdateComment, handleDeleteComment, user, isClubMember } = useCommunity();
 
   /*
    * One page of the chat with the current filter applied.
@@ -71,6 +71,10 @@ export const useClubChat = (clubId) => {
     const init = async () => {
       setLoading(true);
       try {
+        // Membership gate: only joined clubs may open or create a chat thread.
+        if (!isClubMember(clubId)) {
+          throw new Error('You must join this club before opening its chat');
+        }
         // One server call, not "list the club's posts, then create if absent".
         const chatPost = await ensureClubChat(clubId);
         if (cancelled) return;

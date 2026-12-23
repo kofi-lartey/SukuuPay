@@ -533,6 +533,7 @@ function App() {
                 <Route path="lesson-notes/:className/:subjectId" element={<TeacherLessonNotesEditor />} />
                 <Route path="notifications" element={<TeacherNotifications />} />
                 <Route path="lms" element={<TeacherLms />} />
+                <Route path="community" element={<CommunityGuard><CommunityProvider><StudentCommunity /></CommunityProvider></CommunityGuard>} />
                 <Route path="profile" element={<TeacherProfile />} />
               </Route>
             </Route>

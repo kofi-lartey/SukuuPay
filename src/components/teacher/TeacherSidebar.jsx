@@ -10,6 +10,7 @@ import {
   FileText,
   LayoutDashboard,
   LogOut,
+  MessageCircle,
   UserCog,
   Users,
   X,
@@ -106,6 +107,13 @@ const NAV_ITEMS = [
     to: TEACHER_ROUTES.lms,
     icon: BookOpen,
     description: 'Study plans, lessons, resources, assessments.',
+  },
+  {
+    key: 'community',
+    label: 'Community',
+    to: TEACHER_ROUTES.community,
+    icon: MessageCircle,
+    description: 'School feed, clubs, events and chat.',
   },
   {
     key: 'notifications',

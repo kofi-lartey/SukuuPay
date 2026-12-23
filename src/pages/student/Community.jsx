@@ -22,7 +22,7 @@ const TABS = [
 ];
 
 const StudentCommunity = () => {
-  const { activeSpace, setActiveSpace, clubs, events, loading: contextLoading, page, hasMore, fetchFeed, handleNewPost, handleNewPoll, handleReaction, handleAddComment, handleCreateEvent, handleRsvpEvent } = useCommunity();
+  const { activeSpace, setActiveSpace, clubs, events, loading: contextLoading, page, hasMore, fetchFeed, handleNewPost, handleNewPoll, handleReaction, handleAddComment, handleCreateEvent, handleRsvpEvent, isClubMember } = useCommunity();
   const communityCtx = useCommunity();
   const { posts, loading: feedLoading, hasMore: feedHasMore, loadMore } = useCommunityFeed();
 
@@ -34,6 +34,9 @@ const StudentCommunity = () => {
   const [clubToEdit, setClubToEdit] = useState(null);
   const [showCreateEvent, setShowCreateEvent] = useState(false);
   const [passwordDialogClub, setPasswordDialogClub] = useState(null);
+
+  // Only clubs the user has explicitly joined are eligible for group chat.
+  const joinedClubs = (clubs || []).filter((c) => isClubMember(c._id));
 
   const handleTabChange = (key) => {
     setActiveSpace(key);
@@ -309,11 +312,11 @@ const StudentCommunity = () => {
 
         {activeSpace === 'chat' && (
           <div className="space-y-4">
-            {clubs.length > 0 && !selectedClub && (
+            {joinedClubs.length > 0 && !selectedClub && (
               <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
                 <p className="text-[13px] font-bold text-slate-700 mb-2">Select a club to chat:</p>
                 <div className="flex flex-wrap gap-2">
-                  {clubs.map((c) => (
+                  {joinedClubs.map((c) => (
                     <button
                       key={c._id}
                       onClick={() => setSelectedClub(c._id)}
@@ -335,14 +338,23 @@ const StudentCommunity = () => {
                     Back to clubs
                   </button>
                   <span className="text-[12px] text-slate-500">
-                    {clubs.find(c => c._id === selectedClub)?.name || 'Club Chat'}
+                    {joinedClubs.find(c => c._id === selectedClub)?.name || 'Club Chat'}
                   </span>
                 </div>
                 <ClubChat clubId={selectedClub} />
               </>
             )}
-            {clubs.length === 0 && (
-              <p className="text-[12px] text-slate-400 text-center py-8">No clubs yet. Create one first!</p>
+            {joinedClubs.length === 0 && (
+              <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm text-center">
+                <p className="text-[13px] text-slate-700 mb-2">You haven't joined any clubs yet.</p>
+                <p className="text-[11px] text-slate-500 mb-4">Browse the Clubs tab, join a club, then open its group chat here.</p>
+                <button
+                  onClick={() => { setTab('clubs'); setActiveSpace('clubs'); }}
+                  className="rounded-xl bg-teal-600 px-4 py-2 text-[12px] font-bold text-white"
+                >
+                  Browse clubs
+                </button>
+              </div>
             )}
           </div>
         )}
