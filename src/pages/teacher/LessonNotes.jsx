@@ -252,15 +252,19 @@ const LessonNotes = () => {
 
   // Subjects offered in the currently selected class.
   // - No class chosen: empty (subject dropdown disabled until class picked).
-  // - Class chosen with empty subjects (CT slot): all school subjects.
-  // - Class chosen with subjects (ST slot): only that class's subjects.
-  //   Falls back to all subjects if the class filter yields nothing.
-  const subjectsByClass = useMemo(() => {
-    if (!selectedClass) return [];
-    if (!selectedClass.subjects || selectedClass.subjects.length === 0) return subjects;
+  // - Class chosen with empty subjects (Class Teacher): all school subjects.
+  // - Class chosen with subjects (Subject Teacher): only that class's subjects.
+  //   If the ST filter yields nothing (data error), return empty rather than all.
+  const { subjectsByClass, isClassTeacher } = useMemo(() => {
+    if (!selectedClass) return { subjectsByClass: [], isClassTeacher: false };
+    const hasNoSubjects = !selectedClass.subjects || selectedClass.subjects.length === 0;
+    if (hasNoSubjects) {
+      // Class Teacher (no specific subjects assigned): access to the entire subject list.
+      return { subjectsByClass: subjects, isClassTeacher: true };
+    }
     const classSubjects = new Set(selectedClass.subjects);
     const filtered = subjects.filter((s) => classSubjects.has(s.name));
-    return filtered.length > 0 ? filtered : subjects;
+    return { subjectsByClass: filtered, isClassTeacher: false };
   }, [selectedClass, subjects]);
 
   // Auth role check: this page is for teachers only.
@@ -363,6 +367,15 @@ const LessonNotes = () => {
                   <option key={cls.className} value={cls.className}>{cls.className}</option>
                 ))}
               </select>
+              {selectedClass && (
+                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${
+                  isClassTeacher
+                    ? 'bg-teal-50 text-teal-700 border border-teal-100'
+                    : 'bg-slate-50 text-slate-600 border border-slate-100'
+                }`}>
+                  {isClassTeacher ? 'Class Teacher · all subjects' : 'Subject Teacher · assigned subjects only'}
+                </span>
+              )}
             </label>
 
             <label className="flex flex-1 flex-col gap-1.5 text-[11px] font-bold text-[var(--lesson-notes-muted)]">
