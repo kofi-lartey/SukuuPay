@@ -46,6 +46,7 @@ const PHASES = [
   { key: 'phase2Html', label: 'Main', duration: '40 mins', resourcesKey: 'phase2Resources' },
   { key: 'phase3Html', label: 'Reflection', duration: '10 mins', resourcesKey: 'phase3Resources' },
 ];
+const PHASE_ICONS = [BookOpen, PenTool, CheckCircle];
 
 // Split a total duration string (e.g. "60", "60 mins", "1 hour") into phase durations
 // maintaining a 1:4:1 ratio (Starter:Main:Reflection).
@@ -1857,13 +1858,13 @@ const LessonNotesEditor = () => {
             </button>
             <button
               type="button"
-              onClick={() => importInputRef.current?.click()}
-              disabled={locked || importing}
+              onClick={() => { setContentTargetPhase(boardTarget); setContentTargetColumn('activities'); setContentLibraryOpen(true); }}
+              disabled={locked}
               className="ml-2 p-1.5 rounded border border-[#d8d2c6] bg-white hover:bg-[#f5f2ec] focus-visible:ring-2 focus-visible:ring-[#d9a400] text-[#1c2420] disabled:opacity-50"
-              title="Import lesson note"
-              aria-label="Import lesson note"
+              title="Import content"
+              aria-label="Import content"
             >
-              <FileUp className="h-4 w-4" aria-hidden="true" />
+              <Plus className="h-4 w-4" aria-hidden="true" />
             </button>
             <button
               type="button"
@@ -2586,14 +2587,20 @@ const LessonNotesEditor = () => {
                           const durations = splitDuration(plan.duration);
                           const computedDuration = idx === 0 ? durations.phase1 : idx === 1 ? durations.phase2 : durations.phase3;
                           const phaseDuration = lesson[`${p.key}Duration`] || computedDuration;
+                          const PhaseIcon = PHASE_ICONS[idx];
                           return (
                           <article key={p.key} className="flex min-h-[300px] flex-col overflow-hidden rounded-2xl border border-[#e5e9e3] bg-white shadow-sm">
-                            <div className="flex items-center justify-between border-b border-[#e8ece6] bg-[#fbfcfa] px-4 py-3">
-                              <div>
-                                <span className="block text-sm font-bold text-[#26342b]">{p.label}</span>
-                                <span className="mt-0.5 block text-[10px] font-semibold text-[#829087]">Lesson phase</span>
-                              </div>
+                            <div className="flex flex-col gap-2 border-b border-[#e8ece6] bg-[#fbfcfa] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
                               <div className="flex items-center gap-2">
+                                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#eaf3ea] text-[#0d6b3b]">
+                                  <PhaseIcon className="h-4 w-4" />
+                                </span>
+                                <span>
+                                  <span className="block text-sm font-bold text-[#26342b]">{p.label}</span>
+                                  <span className="mt-0.5 block text-[10px] font-semibold text-[#829087]">{phaseDuration}</span>
+                                </span>
+                              </div>
+                              <div className="flex flex-wrap items-center gap-1.5">
                                 <button
                                   type="button"
                                   onClick={() => { setContentTargetPhase(p.key); setContentTargetColumn('activities'); setContentLibraryOpen(true); }}
