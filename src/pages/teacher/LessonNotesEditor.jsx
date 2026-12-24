@@ -16,6 +16,10 @@ import {
   TextCursor,
   ImageMinus,
   ImagePlus,
+  X,
+  Copy,
+  ChevronUp,
+  ChevronDown,
   AlertCircle,
   CheckCircle,
   Info,
@@ -31,14 +35,66 @@ import { fetchMyClasses } from '../../services/teacher/classes';
 import useToast from '../../hooks/useToast';
 import { useAuth } from '../../context/AuthContext';
 import { TEACHER_ROUTES } from '../../utils/constants';
+import { items as LIBRARY_ITEMS, search as librarySearch, render as libraryRender, unique as libraryUnique } from '../../lib/lesson-library';
+import '../../lib/lesson-library.css';
 
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
 const OBJECT_ID = /^[0-9a-fA-F]{24}$/;
 const PHASES = [
   { key: 'phase1Html', label: 'Starter', duration: '10 mins', resourcesKey: 'phase1Resources' },
-  { key: 'phase2Html', label: 'New Learning', duration: '40 mins', resourcesKey: 'phase2Resources' },
+  { key: 'phase2Html', label: 'Main', duration: '40 mins', resourcesKey: 'phase2Resources' },
   { key: 'phase3Html', label: 'Reflection', duration: '10 mins', resourcesKey: 'phase3Resources' },
 ];
+
+// Split a total duration string (e.g. "60", "60 mins", "1 hour") into phase durations
+// maintaining a 1:4:1 ratio (Starter:Main:Reflection).
+const splitDuration = (total) => {
+  const num = parseInt(String(total || '').replace(/[^0-9]/g, ''), 10);
+  if (!Number.isFinite(num) || num <= 0) return { phase1: '10 mins', phase2: '40 mins', phase3: '10 mins' };
+  const parts = 6; // 1 + 4 + 1
+  const unit = Math.round(num / parts);
+  const starter = unit;
+  const main = unit * 4;
+  const reflection = num - starter - main;
+  const fmt = (n) => `${Math.max(1, n)} mins`;
+  return { phase1: fmt(starter), phase2: fmt(main), phase3: fmt(reflection) };
+};
+
+// Public-domain animal imagery (Wikimedia Commons) plus self-contained SVG
+// math/science assets so the library works without external dependencies.
+const svgDataUrl = (svg) => `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+
+const ASSET_CATEGORIES = [
+  { key: 'animals', label: 'Animals' },
+  { key: 'math', label: 'Mathematics' },
+  { key: 'science', label: 'Science' },
+];
+
+const ASSETS = {
+  animals: [
+    { id: 'animal-elephant', label: 'Elephant', src: 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/77/African_Bush_Elephant.jpg/320px-African_Bush_Elephant.jpg' },
+    { id: 'animal-lion', label: 'Lion', src: 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/7e/Panthera_leo_1.jpg/320px-Panthera_leo_1.jpg' },
+    { id: 'animal-giraffe', label: 'Giraffe', src: 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f3/Giraffa_camelopardalis_%28Masai%29_%2818630598221%29.jpg/320px-Giraffa_camelopardalis_%28Masai%29_%2818630598221%29.jpg' },
+    { id: 'animal-panda', label: 'Panda', src: 'https://upload.wikimedia.org/wikipedia/commons/thumb/1/14/Panda_cub%2C_Chengdu_Research_Base_of_Giant_Panda_Breeding.jpg/320px-Panda_cub%2C_Chengdu_Research_Base_of_Giant_Panda_Breeding.jpg' },
+    { id: 'animal-dolphin', label: 'Dolphin', src: 'https://upload.wikimedia.org/wikipedia/commons/thumb/6/69/Tursiops_truncatus_002.jpg/320px-Tursiops_truncatus_002.jpg' },
+    { id: 'animal-eagle', label: 'Eagle', src: 'https://upload.wikimedia.org/wikipedia/commons/thumb/0/0f/Bald_Eagle_%2816241836953%29.jpg/320px-Bald_Eagle_%2816241836953%29.jpg' },
+  ],
+  math: [
+    { id: 'math-pi', type: 'text', label: 'π ≈ 3.14159' },
+    { id: 'math-quadratic', type: 'text', label: 'x = (-b ± √(b² - 4ac)) / 2a' },
+    { id: 'math-pythagoras', type: 'text', label: 'a² + b² = c²' },
+    { id: 'math-integral', type: 'text', label: '∫ₐᵇ f(x) dx' },
+    { id: 'math-area', type: 'text', label: 'A = πr²' },
+    { id: 'math-fraction', type: 'text', label: 'a/b + c/d' },
+  ],
+  science: [
+    { id: 'sci-atom', type: 'text', label: 'Atom model: nucleus + electrons' },
+    { id: 'sci-dna', type: 'text', label: 'DNA double helix' },
+    { id: 'sci-water', type: 'text', label: 'H₂O (water molecule)' },
+    { id: 'sci-cell', type: 'text', label: 'Plant cell' },
+    { id: 'sci-solar', type: 'text', label: 'Solar system' },
+  ],
+};
 const HEADER_GROUPS = [
   {
     label: 'Lesson details',
@@ -355,6 +411,16 @@ const LessonNotesEditor = () => {
   useEffect(() => { boardItemsRef.current = boardItems; }, [boardItems]);
   const [boardSelectedId, setBoardSelectedId] = useState(null);
   const [boardTarget, setBoardTarget] = useState('phase1Html');
+  const [assetLibraryOpen, setAssetLibraryOpen] = useState(false);
+  const [assetCategory, setAssetCategory] = useState('animals');
+  const [contentLibraryOpen, setContentLibraryOpen] = useState(false);
+  const [contentQuery, setContentQuery] = useState('');
+  const [contentCategory, setContentCategory] = useState('');
+  const [contentSubject, setContentSubject] = useState('');
+  const [contentTargetPhase, setContentTargetPhase] = useState('phase1Html');
+  const [equationEditorOpen, setEquationEditorOpen] = useState(false);
+  const [equationSource, setEquationSource] = useState('');
+  const [equationTarget, setEquationTarget] = useState(null); // { phaseKey, cid }
   const [submitting, setSubmitting] = useState(false);
   const [withdrawing, setWithdrawing] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -387,16 +453,17 @@ const LessonNotesEditor = () => {
   };
 
   const syncContentFromDom = () => {
-    const next = { ...plan, lessons: [...plan.lessons] };
-    for (let i = 0; i < next.lessons.length; i++) {
-      if (!next.lessons[i]) continue;
-      for (const { key } of PHASES) {
-        const ref = phaseRefs.current[`${i}-${key}`];
-        if (ref) next.lessons[i][key] = ref.innerHTML || '';
+    setPlan((current) => {
+      const next = { ...current, lessons: [...current.lessons] };
+      for (let i = 0; i < next.lessons.length; i++) {
+        if (!next.lessons[i]) continue;
+        for (const { key } of PHASES) {
+          const ref = phaseRefs.current[`${i}-${key}`];
+          if (ref) next.lessons[i][key] = ref.innerHTML || '';
+        }
       }
-    }
-    setPlan(next);
-    return next;
+      return next;
+    });
   };
 
   const scheduleSave = useCallback((planOverride = null) => {
@@ -404,7 +471,7 @@ const LessonNotesEditor = () => {
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(async () => {
       if (!planOverride) syncContentFromDom();
-      const planToSave = planOverride || plan;
+      const planToSave = planOverride || planRef.current;
       const serial = ++lastSavedSerial.current;
       const id = planId;
       try {
@@ -581,12 +648,29 @@ const LessonNotesEditor = () => {
     prevDayRef.current = activeDay;
   }, [activeDay]);
 
+  // Hydrate editors once on mount when plan data is available.
+  const planRef = useRef(plan);
+  useEffect(() => { planRef.current = plan; }, [plan]);
+  const hydratedRef = useRef(false);
+  useEffect(() => {
+    if (hydratedRef.current) return;
+    if (!plan || !plan.lessons || !plan.lessons.length) return;
+    const hasContent = plan.lessons.some((l) => l && (l.phase1Html || l.phase2Html || l.phase3Html));
+    if (!hasContent) return;
+    hydrateActiveDay();
+    hydratedRef.current = true;
+  }, [plan, activeDay]);
+
   const handleInput = (path) => (event) => {
     setPlanField(path, event.target.value);
     scheduleSave();
   };
 
   const handlePhaseInput = (key) => () => {
+    const ref = phaseRefs.current[`${activeDay}-${key}`];
+    if (ref) {
+      setPlanField(`lessons.${activeDay}.${key}`, ref.innerHTML);
+    }
     scheduleSave();
   };
 
@@ -656,7 +740,10 @@ const LessonNotesEditor = () => {
     const imgHtml = `<img src="${dataUrl}" data-cid="board_${Date.now()}" style="max-width:100%;height:auto;display:block;margin:8px 0;" />`;
     const ref = phaseRefs.current[`${activeDay}-${phaseKey}`];
     if (ref) {
-      insertHtmlAtCursor(ref, imgHtml);
+      const currentHtml = ref.innerHTML || '';
+      const nextHtml = currentHtml + imgHtml;
+      ref.innerHTML = nextHtml;
+      setPlanField(`lessons.${activeDay}.${phaseKey}`, nextHtml);
     } else {
       setPlanField(`lessons.${activeDay}.${phaseKey}`, (plan.lessons[activeDay]?.[phaseKey] || '') + imgHtml);
     }
@@ -742,6 +829,27 @@ const LessonNotesEditor = () => {
     input.click();
   };
 
+  const handleInsertAsset = (asset) => {
+    const isText = asset.type === 'text';
+    const item = {
+      id: `board_${Date.now()}`,
+      type: isText ? 'text' : 'image',
+      x: 140,
+      y: 100,
+      w: isText ? 160 : 130,
+      h: isText ? 40 : 100,
+      color: boardColor,
+      label: isText ? asset.label : asset.label,
+      src: isText ? undefined : asset.src,
+    };
+    const nextItems = [...boardItems, item];
+    setBoardItems(nextItems);
+    setBoardSelectedId(item.id);
+    setAssetLibraryOpen(false);
+    setPlanField(`lessons.${activeDay}.boardJson`, JSON.stringify(nextItems));
+    scheduleSave();
+  };
+
   const handleBoardDelete = () => {
     if (!boardSelectedId) return;
     const nextItems = boardItems.filter((i) => i.id !== boardSelectedId);
@@ -749,6 +857,55 @@ const LessonNotesEditor = () => {
     setBoardSelectedId(null);
     setPlanField(`lessons.${activeDay}.boardJson`, JSON.stringify(nextItems));
     scheduleSave();
+  };
+
+  const handleBoardDuplicate = () => {
+    if (!boardSelectedId) return;
+    const item = boardItems.find((i) => i.id === boardSelectedId);
+    if (!item) return;
+    const copy = {
+      ...item,
+      id: `board_${Date.now()}`,
+      x: Math.min(item.x + 20, 560),
+      y: Math.min(item.y + 20, 340),
+    };
+    const nextItems = [...boardItems, copy];
+    setBoardItems(nextItems);
+    setBoardSelectedId(copy.id);
+    setPlanField(`lessons.${activeDay}.boardJson`, JSON.stringify(nextItems));
+    scheduleSave();
+  };
+
+  const handleBoardClear = () => {
+    if (!window.confirm('Clear all items from the design board?')) return;
+    setBoardItems([]);
+    setBoardSelectedId(null);
+    setPlanField(`lessons.${activeDay}.boardJson`, JSON.stringify([]));
+    scheduleSave();
+  };
+
+  const moveBoardItem = (id, offset) => {
+    const idx = boardItems.findIndex((i) => i.id === id);
+    if (idx === -1) return;
+    const nextIdx = Math.max(0, Math.min(boardItems.length - 1, idx + offset));
+    if (nextIdx === idx) return;
+    const nextItems = [...boardItems];
+    const [removed] = nextItems.splice(idx, 1);
+    nextItems.splice(nextIdx, 0, removed);
+    setBoardItems(nextItems);
+    setBoardSelectedId(id);
+    setPlanField(`lessons.${activeDay}.boardJson`, JSON.stringify(nextItems));
+    scheduleSave();
+  };
+
+  const handleBoardLayerUp = () => {
+    if (!boardSelectedId) return;
+    moveBoardItem(boardSelectedId, 1);
+  };
+
+  const handleBoardLayerDown = () => {
+    if (!boardSelectedId) return;
+    moveBoardItem(boardSelectedId, -1);
   };
 
   const handleBoardSelect = (id) => {
@@ -794,6 +951,94 @@ const LessonNotesEditor = () => {
       setBoardItems(nextItems);
       setPlanField(`lessons.${activeDay}.boardJson`, JSON.stringify(nextItems));
       scheduleSave();
+    }
+  };
+
+  const scaleSelectedImage = (factor) => {
+    const item = boardItems.find((i) => i.id === boardSelectedId);
+    if (!item || item.type !== 'image') return;
+    const nextItems = boardItems.map((i) =>
+      i.id === boardSelectedId ? { ...i, w: Math.max(40, Math.round(i.w * factor)), h: Math.max(40, Math.round(i.h * factor)) } : i
+    );
+    setBoardItems(nextItems);
+    setPlanField(`lessons.${activeDay}.boardJson`, JSON.stringify(nextItems));
+    scheduleSave();
+  };
+
+  const handleFigureMouseDown = (e) => {
+    const target = e.target;
+    const figure = target.tagName === 'FIGURE' ? target : target.closest('figure.ll-insert');
+    if (!figure) return;
+
+    // Check if clicking on a resize handle
+    if (target.classList.contains('ll-resize-handle')) {
+      e.preventDefault();
+      e.stopPropagation();
+      const handle = target.className.split(' ').find(c => ['nw','ne','sw','se'].includes(c));
+      const startX = e.clientX;
+      const startY = e.clientY;
+      const startW = figure.offsetWidth;
+      const startH = figure.offsetHeight;
+      const startLeft = figure.offsetLeft;
+      const startTop = figure.offsetTop;
+
+      figure.classList.add('ll-resizing');
+
+      const onMove = (ev) => {
+        let newW = startW, newH = startH, newLeft = startLeft, newTop = startTop;
+        const dx = ev.clientX - startX;
+        const dy = ev.clientY - startY;
+
+        if (handle === 'se' || handle === 'ne') newW = Math.max(40, startW + dx);
+        if (handle === 'se' || handle === 'sw') newH = Math.max(40, startH + dy);
+        if (handle === 'nw' || handle === 'sw') { newW = Math.max(40, startW - dx); newLeft = startLeft + (startW - newW); }
+        if (handle === 'nw' || handle === 'ne') { newH = Math.max(40, startH - dy); newTop = startTop + (startH - newH); }
+
+        figure.style.width = `${newW}px`;
+        figure.style.height = `${newH}px`;
+        figure.style.left = `${newLeft}px`;
+        figure.style.top = `${newTop}px`;
+      };
+
+      const onUp = () => {
+        figure.classList.remove('ll-resizing');
+        window.removeEventListener('mousemove', onMove);
+        window.removeEventListener('mouseup', onUp);
+        scheduleSave();
+      };
+
+      window.addEventListener('mousemove', onMove);
+      window.addEventListener('mouseup', onUp);
+      return;
+    }
+
+    // Check if clicking on drag handle
+    if (target.classList.contains('ll-drag-handle')) {
+      e.preventDefault();
+      e.stopPropagation();
+      const startX = e.clientX;
+      const startY = e.clientY;
+      const startLeft = figure.offsetLeft;
+      const startTop = figure.offsetTop;
+
+      figure.classList.add('ll-dragging');
+      figure.style.position = 'absolute';
+
+      const onMove = (ev) => {
+        figure.style.left = `${startLeft + (ev.clientX - startX)}px`;
+        figure.style.top = `${startTop + (ev.clientY - startY)}px`;
+      };
+
+      const onUp = () => {
+        figure.classList.remove('ll-dragging');
+        window.removeEventListener('mousemove', onMove);
+        window.removeEventListener('mouseup', onUp);
+        scheduleSave();
+      };
+
+      window.addEventListener('mousemove', onMove);
+      window.addEventListener('mouseup', onUp);
+      return;
     }
   };
 
@@ -1088,7 +1333,7 @@ const LessonNotesEditor = () => {
 
   const renderDesignBoard = () => {
     return (
-      <div className="flex flex-col h-full">
+      <div className="flex flex-col h-full relative">
         <div className="flex items-center justify-between border-b border-[#d8d2c6] bg-[#f5f2ec] px-3 py-2">
           <span className="font-semibold text-[#1c2420]">Design board</span>
           <div className="flex items-center gap-2">
@@ -1114,10 +1359,60 @@ const LessonNotesEditor = () => {
             >
               <Trash2 className="h-4 w-4" aria-hidden="true" />
             </button>
+            <button
+              type="button"
+              onClick={() => setContentLibraryOpen(true)}
+              disabled={locked}
+              className="ml-2 p-1.5 rounded border border-[#d8d2c6] bg-white hover:bg-[#f5f2ec] focus-visible:ring-2 focus-visible:ring-[#d9a400] text-[#1c2420] disabled:opacity-50"
+              title="Import lesson note"
+              aria-label="Import lesson note"
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={handleBoardDuplicate}
+              disabled={locked || !boardSelectedId}
+              className="ml-2 p-1.5 rounded border border-[#d8d2c6] bg-white hover:bg-[#f5f2ec] focus-visible:ring-2 focus-visible:ring-[#d9a400] text-[#1c2420] disabled:opacity-50"
+              title="Duplicate selected"
+              aria-label="Duplicate selected item"
+            >
+              <Copy className="h-4 w-4" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={handleBoardLayerUp}
+              disabled={locked || !boardSelectedId}
+              className="p-1 rounded border border-[#d8d2c6] bg-white hover:bg-[#f5f2ec] focus-visible:ring-2 focus-visible:ring-[#d9a400] text-[#1c2420] disabled:opacity-50"
+              title="Bring forward"
+              aria-label="Bring selected item forward"
+            >
+              <ChevronUp className="h-3 w-3" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={handleBoardLayerDown}
+              disabled={locked || !boardSelectedId}
+              className="p-1 rounded border border-[#d8d2c6] bg-white hover:bg-[#f5f2ec] focus-visible:ring-2 focus-visible:ring-[#d9a400] text-[#1c2420] disabled:opacity-50"
+              title="Send backward"
+              aria-label="Send selected item backward"
+            >
+              <ChevronDown className="h-3 w-3" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={handleBoardClear}
+              disabled={locked || boardItems.length === 0}
+              className="ml-2 p-1.5 rounded hover:bg-[#fde8da] focus-visible:ring-2 focus-visible:ring-[#d9a400] text-[#b3321f] disabled:opacity-50"
+              title="Clear board"
+              aria-label="Clear all board items"
+            >
+              <Trash2 className="h-4 w-4" aria-hidden="true" />
+            </button>
           </div>
         </div>
         <div className="flex-1 relative bg-[#1c2420]/5 rounded-lg border border-[#d8d2c6] overflow-hidden m-3" ref={canvasRef}>
-          {boardItems.map((item) => {
+          {boardItems.map((item, index) => {
             const selected = boardSelectedId === item.id;
             const { fill, stroke } = BOARD_COLORS.find((c) => c.key === item.color) || BOARD_COLORS[0];
             const isImage = item.type === 'image' && item.src;
@@ -1127,6 +1422,7 @@ const LessonNotesEditor = () => {
               top: item.y,
               width: item.w,
               height: item.h,
+              zIndex: index + 1,
               cursor: selected ? 'move' : 'pointer',
             };
             return (
@@ -1181,6 +1477,123 @@ const LessonNotesEditor = () => {
             </div>
           )}
         </div>
+        {boardSelectedId && boardItems.some((i) => i.id === boardSelectedId && i.type === 'image') && (
+          <div className="border-t border-[#d8d2c6] bg-[#f5f2ec] px-3 py-2 flex items-center gap-2">
+            <span className="text-[11px] text-[#5b655e] font-semibold">Image size</span>
+            <button
+              type="button"
+              onClick={() => scaleSelectedImage(0.8)}
+              disabled={locked}
+              className="p-1 rounded border border-[#d8d2c6] bg-white hover:bg-[#f5f2ec] disabled:opacity-50"
+              title="Scale image down"
+              aria-label="Scale image down"
+            >
+              <ImageMinus className="h-3 w-3" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => scaleSelectedImage(1.25)}
+              disabled={locked}
+              className="p-1 rounded border border-[#d8d2c6] bg-white hover:bg-[#f5f2ec] disabled:opacity-50"
+              title="Scale image up"
+              aria-label="Scale image up"
+            >
+              <ImagePlus className="h-3 w-3" aria-hidden="true" />
+            </button>
+            <label className="text-[11px] text-[#5b655e] mr-1">W</label>
+            <input
+              type="number"
+              disabled={locked}
+              value={boardItems.find((i) => i.id === boardSelectedId)?.w || ''}
+              onChange={(e) => {
+                const w = Number(e.target.value);
+                if (!Number.isFinite(w)) return;
+                const item = boardItems.find((i) => i.id === boardSelectedId);
+                if (!item) return;
+                const nextItems = boardItems.map((i) => (i.id === boardSelectedId ? { ...i, w: Math.max(40, w) } : i));
+                setBoardItems(nextItems);
+                setPlanField(`lessons.${activeDay}.boardJson`, JSON.stringify(nextItems));
+                scheduleSave();
+              }}
+              className="w-12 border border-[#d8d2c6] rounded px-1 py-1 text-[11px] text-[#1c2420] focus-visible:ring-2 focus-visible:ring-[#d9a400] disabled:opacity-50"
+            />
+            <label className="text-[11px] text-[#5b655e] mr-1">H</label>
+            <input
+              type="number"
+              disabled={locked}
+              value={boardItems.find((i) => i.id === boardSelectedId)?.h || ''}
+              onChange={(e) => {
+                const h = Number(e.target.value);
+                if (!Number.isFinite(h)) return;
+                const item = boardItems.find((i) => i.id === boardSelectedId);
+                if (!item) return;
+                const nextItems = boardItems.map((i) => (i.id === boardSelectedId ? { ...i, h: Math.max(40, h) } : i));
+                setBoardItems(nextItems);
+                setPlanField(`lessons.${activeDay}.boardJson`, JSON.stringify(nextItems));
+                scheduleSave();
+              }}
+              className="w-12 border border-[#d8d2c6] rounded px-1 py-1 text-[11px] text-[#1c2420] focus-visible:ring-2 focus-visible:ring-[#d9a400] disabled:opacity-50"
+            />
+          </div>
+        )}
+        {assetLibraryOpen && (
+          <div className="absolute inset-0 z-10 flex flex-col bg-white rounded-lg border border-[#d8d2c6] shadow-lg m-3 overflow-hidden">
+            <div className="border-b border-[#d8d2c6] bg-[#f5f2ec] px-3 py-2 flex items-center justify-between">
+              <span className="font-semibold text-[#1c2420]">Content library</span>
+              <button
+                type="button"
+                onClick={() => setAssetLibraryOpen(false)}
+                className="p-1 rounded hover:bg-[#f5f2ec] text-[#1c2420]"
+                aria-label="Close content library"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-auto p-2">
+              <div className="flex gap-2 mb-2 overflow-x-auto no-scrollbar">
+                {ASSET_CATEGORIES.map((cat) => (
+                  <button
+                    key={cat.key}
+                    type="button"
+                    onClick={() => setAssetCategory(cat.key)}
+                    className={`px-3 py-1.5 rounded-md text-xs font-semibold border ${
+                      assetCategory === cat.key
+                        ? 'border-[#d9a400] bg-[#fdf3e3] text-[#1c2420]'
+                        : 'border-[#d8d2c6] bg-white text-[#5b655e] hover:bg-[#f5f2ec]'
+                    }`}
+                  >
+                    {cat.label}
+                  </button>
+                ))}
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                {ASSETS[assetCategory].map((asset) => (
+                  <button
+                    key={asset.id}
+                    type="button"
+                    onClick={() => handleInsertAsset(asset)}
+                    disabled={locked}
+                    className="flex flex-col items-center gap-1 p-1.5 rounded border border-[#d8d2c6] bg-white hover:bg-[#f5f2ec] disabled:opacity-50 disabled:cursor-not-allowed"
+                    title={asset.label}
+                    aria-label={`Insert ${asset.label}`}
+                  >
+                    {asset.type === 'text' ? (
+                      <span className="w-16 h-16 flex items-center justify-center text-[10px] text-[#1c2420] font-semibold text-center px-1 border border-[#d8d2c6] rounded bg-[#fbfcfa]">
+                        {asset.label}
+                      </span>
+                    ) : (
+                      <img src={asset.src} alt={asset.label} className="w-16 h-16 object-cover rounded" />
+                    )}
+                    <span className="text-[10px] text-[#1c2420] leading-none">{asset.label}</span>
+                  </button>
+                ))}
+              </div>
+              {ASSETS[assetCategory].length === 0 && (
+                <p className="text-xs text-[#5b655e] text-center py-4">No assets in this category.</p>
+              )}
+            </div>
+          </div>
+        )}
         <div className="border-t border-[#d8d2c6] bg-[#f5f2ec] px-3 py-2 flex items-center justify-between">
           <div>
             <label className="block text-[11px] text-[#5b655e] mb-1">Add board to phase</label>
@@ -1531,12 +1944,12 @@ const LessonNotesEditor = () => {
               />
               <button
                 type="button"
-                onClick={() => importInputRef.current?.click()}
-                disabled={locked || importing}
+                onClick={() => setContentLibraryOpen(true)}
+                disabled={locked}
                 className="inline-flex items-center gap-2 rounded-xl border border-[#dce4dc] bg-white px-3.5 py-2.5 text-xs font-bold text-[#34443a] transition hover:bg-[#f6faf6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d9a400] disabled:cursor-not-allowed disabled:opacity-50"
               >
-                <FileUp className="h-4 w-4" aria-hidden="true" />
-                {importing ? 'Importing…' : 'Import JSON'}
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                Import lesson note
               </button>
               <button
                 type="button"
@@ -1660,23 +2073,99 @@ const LessonNotesEditor = () => {
                         <p className="mt-1 text-xs text-[#657168]">Describe what learners will do in each lesson phase.</p>
                       </div>
                       <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-                        {PHASES.map((p) => (
+                        {PHASES.map((p, idx) => {
+                          const durations = splitDuration(plan.duration);
+                          const computedDuration = idx === 0 ? durations.phase1 : idx === 1 ? durations.phase2 : durations.phase3;
+                          const phaseDuration = lesson[`${p.key}Duration`] || computedDuration;
+                          return (
                           <article key={p.key} className="flex min-h-[300px] flex-col overflow-hidden rounded-2xl border border-[#e5e9e3] bg-white shadow-sm">
                             <div className="flex items-center justify-between border-b border-[#e8ece6] bg-[#fbfcfa] px-4 py-3">
                               <div>
                                 <span className="block text-sm font-bold text-[#26342b]">{p.label}</span>
                                 <span className="mt-0.5 block text-[10px] font-semibold text-[#829087]">Lesson phase</span>
                               </div>
-                              <span className="rounded-full bg-[#eaf3ea] px-2.5 py-1 text-[10px] font-bold text-[#0d6b3b]">{p.duration}</span>
+                              <div className="flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => { setContentTargetPhase(p.key); setContentLibraryOpen(true); }}
+                                  disabled={locked}
+                                  className="inline-flex items-center justify-center rounded-lg border border-[#dce4dc] bg-white p-1.5 text-[#34443a] transition hover:bg-[#f6faf6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d9a400] disabled:cursor-not-allowed disabled:opacity-50"
+                                  title="Import lesson note"
+                                  aria-label={`Import content into ${p.label}`}
+                                >
+                                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleResizeSelected(p.key, -20)}
+                                  disabled={locked}
+                                  className="inline-flex items-center gap-1 rounded-lg border border-[#dce4dc] bg-white px-2 py-1 text-[10px] font-bold text-[#34443a] transition hover:bg-[#f6faf6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d9a400] disabled:cursor-not-allowed disabled:opacity-50"
+                                  title="Make selected content smaller"
+                                  aria-label={`Shrink selected content in ${p.label}`}
+                                >
+                                  <ImageMinus className="h-3 w-3" aria-hidden="true" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const ref = phaseRefs.current[`${activeDay}-${p.key}`];
+                                    if (!ref) return;
+                                    const selected = ref.querySelector('[data-cid].ln-selected');
+                                    if (selected && selected.getAttribute('data-latex')) {
+                                      setEquationSource(selected.getAttribute('data-latex'));
+                                      setEquationTarget({ phaseKey: p.key, cid: selected.getAttribute('data-cid') });
+                                      setEquationEditorOpen(true);
+                                    } else {
+                                      toast.warning('Select an equation first (click on it).');
+                                    }
+                                  }}
+                                  disabled={locked}
+                                  className="inline-flex items-center justify-center rounded-lg border border-[#dce4dc] bg-white p-1.5 text-[#34443a] transition hover:bg-[#f6faf6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d9a400] disabled:cursor-not-allowed disabled:opacity-50"
+                                  title="Edit selected equation"
+                                  aria-label={`Edit equation in ${p.label}`}
+                                >
+                                  <PenTool className="h-3.5 w-3.5" aria-hidden="true" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleResizeSelected(p.key, 20)}
+                                  disabled={locked}
+                                  className="inline-flex items-center gap-1 rounded-lg border border-[#dce4dc] bg-white px-2 py-1 text-[10px] font-bold text-[#34443a] transition hover:bg-[#f6faf6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d9a400] disabled:cursor-not-allowed disabled:opacity-50"
+                                  title="Make selected content larger"
+                                  aria-label={`Enlarge selected content in ${p.label}`}
+                                >
+                                  <ImagePlus className="h-3 w-3" aria-hidden="true" />
+                                </button>
+                                  <input
+                                    type="text"
+                                    value={phaseDuration}
+                                    onChange={(e) => {
+                                      const val = e.target.value;
+                                      setPlanField(`lessons.${activeDay}.${p.key}Duration`, val);
+                                      scheduleSave();
+                                    }}
+                                    disabled={locked}
+                                    className="w-16 rounded-full bg-[#eaf3ea] px-2 py-1 text-center text-[10px] font-bold text-[#0d6b3b] border-none outline-none focus:ring-2 focus:ring-[#0d6b3b]/30 disabled:opacity-60"
+                                    aria-label={`${p.label} duration`}
+                                  />
+                              </div>
                             </div>
-                            <div className="flex-1 p-4" onClick={handlePhaseClick}>
+                            <div className="flex-1 p-4 relative" onClick={handlePhaseClick} onMouseDown={handleFigureMouseDown} onDoubleClick={(e) => {
+                              const target = e.target;
+                              const figure = target.tagName === 'FIGURE' ? target : target.closest('figure[data-latex]');
+                              if (figure && figure.getAttribute('data-latex')) {
+                                const latex = figure.getAttribute('data-latex');
+                                setEquationSource(latex);
+                                setEquationTarget({ phaseKey: p.key, cid: figure.getAttribute('data-cid') });
+                                setEquationEditorOpen(true);
+                              }
+                            }}>
                               <div
                                 ref={(el) => (phaseRefs.current[`${activeDay}-${p.key}`] = el)}
                                 contentEditable={!locked}
                                 spellCheck={false}
                                 data-placeholder="Write the activity for this phase…"
-                                className="min-h-[150px] rounded-xl border border-transparent px-2 py-2 text-sm leading-6 text-[#26342b] outline-none transition focus:border-[#dce4dc] focus:bg-[#fbfcfa] focus:ring-2 focus:ring-[#0d6b3b]/10 empty:before:text-[#a0aaa2] empty:before:content-[attr(data-placeholder)]"
-                                dangerouslySetInnerHTML={{ __html: lesson[p.key] || '' }}
+                                className="min-h-[150px] rounded-xl border border-transparent px-2 py-2 text-sm leading-6 text-[#26342b] outline-none transition focus:border-[#dce4dc] focus:bg-[#fbfcfa] focus:ring-2 focus:ring-[#0d6b3b]/10 empty:before:text-[#a0aaa2] empty:before:content-[attr(data-placeholder)] relative"
                                 onInput={handlePhaseInput(p.key)}
                               />
                             </div>
@@ -1696,7 +2185,8 @@ const LessonNotesEditor = () => {
                               />
                             </div>
                           </article>
-                        ))}
+                        );
+                      })}
                       </div>
                     </section>
                   </div>
@@ -1753,6 +2243,146 @@ const LessonNotesEditor = () => {
         </footer>
       </div>
       {renderPrintDocument()}
+      {contentLibraryOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="bg-white rounded-xl shadow-2xl max-w-3xl w-full max-h-[80vh] flex flex-col overflow-hidden">
+            <div className="border-b border-[#d8d2c6] bg-[#f5f2ec] px-4 py-3 flex items-center justify-between">
+              <span className="font-semibold text-[#1c2420]">Import lesson note</span>
+              <button
+                type="button"
+                onClick={() => setContentLibraryOpen(false)}
+                className="p-1 rounded hover:bg-[#f5f2ec] text-[#1c2420]"
+                aria-label="Close content library"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+            <div className="border-b border-[#d8d2c6] px-4 py-2 flex gap-2 flex-wrap">
+              <input
+                type="search"
+                value={contentQuery}
+                onChange={(e) => setContentQuery(e.target.value)}
+                placeholder="Search content…"
+                className="flex-1 min-w-[160px] border border-[#d8d2c6] rounded px-2 py-1.5 text-sm text-[#1c2420] focus-visible:ring-2 focus-visible:ring-[#d9a400]"
+                aria-label="Search content"
+              />
+              <select
+                value={contentCategory}
+                onChange={(e) => setContentCategory(e.target.value)}
+                className="border border-[#d8d2c6] rounded px-2 py-1.5 text-sm text-[#1c2420] focus-visible:ring-2 focus-visible:ring-[#d9a400]"
+                aria-label="Filter by category"
+              >
+                <option value="">All categories</option>
+                {libraryUnique(LIBRARY_ITEMS.map((i) => i.category)).map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
+              <select
+                value={contentSubject}
+                onChange={(e) => setContentSubject(e.target.value)}
+                className="border border-[#d8d2c6] rounded px-2 py-1.5 text-sm text-[#1c2420] focus-visible:ring-2 focus-visible:ring-[#d9a400]"
+                aria-label="Filter by subject"
+              >
+                <option value="">All subjects</option>
+                {libraryUnique(LIBRARY_ITEMS.map((i) => i.subject)).map((s) => (
+                  <option key={s} value={s}>{s}</option>
+                ))}
+              </select>
+            </div>
+            <div className="flex-1 overflow-auto p-3">
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+                {librarySearch({ category: contentCategory, subject: contentSubject, query: contentQuery }).map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      const html = `<figure class="ll-insert" data-cid="content_${Date.now()}" data-latex="${item.type === 'latex' ? item.value.replace(/"/g, '&quot;') : ''}" contenteditable="false">${libraryRender(item)}<figcaption>${item.name}</figcaption><div class="ll-drag-handle" title="Drag to move">⠿</div><div class="ll-resize-handle nw"></div><div class="ll-resize-handle ne"></div><div class="ll-resize-handle sw"></div><div class="ll-resize-handle se"></div></figure>`;
+                      const ref = phaseRefs.current[`${activeDay}-${contentTargetPhase}`];
+                      if (ref) {
+                        insertHtmlAtCursor(ref, html);
+                      } else {
+                        setPlanField(`lessons.${activeDay}.${contentTargetPhase}`, (plan.lessons[activeDay]?.[contentTargetPhase] || '') + html);
+                      }
+                      setContentLibraryOpen(false);
+                      scheduleSave();
+                    }}
+                    className="flex flex-col items-center gap-1 p-2 rounded border border-[#d8d2c6] bg-white hover:bg-[#f5f2ec] text-[#1c2420]"
+                    title={item.info || item.name}
+                  >
+                    <span className="text-2xl" dangerouslySetInnerHTML={{ __html: libraryRender(item) }} />
+                    <span className="text-[10px] leading-none text-center">{item.name}</span>
+                  </button>
+                ))}
+              </div>
+              {librarySearch({ category: contentCategory, subject: contentSubject, query: contentQuery }).length === 0 && (
+                <p className="text-xs text-[#5b655e] text-center py-4">No items found.</p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+      {equationEditorOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="bg-white rounded-xl shadow-2xl max-w-lg w-full flex flex-col overflow-hidden">
+            <div className="border-b border-[#d8d2c6] bg-[#f5f2ec] px-4 py-3 flex items-center justify-between">
+              <span className="font-semibold text-[#1c2420]">Edit equation</span>
+              <button
+                type="button"
+                onClick={() => setEquationEditorOpen(false)}
+                className="p-1 rounded hover:bg-[#f5f2ec] text-[#1c2420]"
+                aria-label="Close equation editor"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+            <div className="p-4 space-y-3">
+              <label className="block text-[11px] font-extrabold uppercase tracking-wider text-[#5b655e]">
+                LaTeX source
+              </label>
+              <textarea
+                value={equationSource}
+                onChange={(e) => setEquationSource(e.target.value)}
+                rows={4}
+                className="w-full border border-[#d8d2c6] rounded-lg px-3 py-2 text-sm font-mono text-[#1c2420] focus-visible:ring-2 focus-visible:ring-[#d9a400]"
+                placeholder="e.g. x=\frac{-b\pm\sqrt{b^2-4ac}}{2a}"
+              />
+              <div className="border border-[#d8d2c6] rounded-lg p-3 bg-[#fbfcfa] min-h-[60px] flex items-center justify-center">
+                <span dangerouslySetInnerHTML={{ __html: window.katex ? window.katex.renderToString(equationSource, { throwOnError: false }) : equationSource }} />
+              </div>
+            </div>
+            <div className="border-t border-[#d8d2c6] bg-[#f5f2ec] px-4 py-3 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setEquationEditorOpen(false)}
+                className="px-3 py-1.5 text-xs font-bold text-[#34443a] rounded-lg border border-[#dce4dc] bg-white hover:bg-[#f6faf6]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!equationTarget) return;
+                  const ref = phaseRefs.current[`${activeDay}-${equationTarget.phaseKey}`];
+                  if (!ref) return;
+                  const figure = ref.querySelector(`[data-cid="${equationTarget.cid}"]`);
+                  if (figure) {
+                    const rendered = window.katex ? window.katex.renderToString(equationSource, { throwOnError: false }) : equationSource;
+                    figure.setAttribute('data-latex', equationSource);
+                    const caption = figure.querySelector('figcaption');
+                    const captionHtml = caption ? caption.outerHTML : '';
+                    figure.innerHTML = rendered + captionHtml;
+                  }
+                  setEquationEditorOpen(false);
+                  scheduleSave();
+                }}
+                className="px-3 py-1.5 text-xs font-bold text-white rounded-lg bg-[#0d6b3b] hover:bg-[#0a522e]"
+              >
+                Save
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
