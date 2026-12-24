@@ -661,6 +661,12 @@ const LessonNotesEditor = () => {
     hydratedRef.current = true;
   }, [plan, activeDay]);
 
+  // Hydrate editors when switching to the notes tab (they mount fresh on the design tab).
+  useEffect(() => {
+    if (activeTab !== 'notes') return;
+    hydrateActiveDay();
+  }, [activeTab]);
+
   const handleInput = (path) => (event) => {
     setPlanField(path, event.target.value);
     scheduleSave();
@@ -750,6 +756,46 @@ const LessonNotesEditor = () => {
     setPlanField(`lessons.${activeDay}.boardJson`, JSON.stringify(boardItems));
   };
 
+  const handleAddSelectedToPhase = () => {
+    if (!boardSelectedId) {
+      toast.warning('Select a board element to add to a phase.');
+      return;
+    }
+    const item = boardItems.find((i) => i.id === boardSelectedId);
+    if (!item) return;
+    const phaseKey = item.phase || boardTarget;
+    const ref = phaseRefs.current[`${activeDay}-${phaseKey}`];
+    let html;
+    if (item.type === 'image' && item.src) {
+      html = `<img src="${item.src}" data-cid="board_${Date.now()}" style="max-width:100%;height:auto;display:inline-block;margin:4px 0;vertical-align:middle" />`;
+    } else if (item.type === 'text') {
+      html = `<span data-cid="board_${Date.now()}" style="display:inline;padding:2px 6px;border-radius:4px;background:${BOARD_COLORS.find((c) => c.key === item.color)?.fill || '#fde9dc'};border:2px solid ${BOARD_COLORS.find((c) => c.key === item.color)?.stroke || '#c9623a'};font-size:14px;margin:4px 0">${item.label || 'Text'}</span>`;
+    } else if (item.type === 'box' || item.type === 'oval') {
+      const { fill, stroke } = BOARD_COLORS.find((c) => c.key === item.color) || BOARD_COLORS[0];
+      const shape = item.type === 'box' ? 'rect' : 'ellipse';
+      const cx = 200, cy = 100;
+      const shapeAttr = item.type === 'box'
+        ? `<rect x="${cx - item.w / 2}" y="${cy - item.h / 2}" width="${item.w}" height="${item.h}" rx="6" fill="${fill}" stroke="${stroke}" stroke-width="3" />`
+        : `<ellipse cx="${cx}" cy="${cy}" rx="${item.w / 2}" ry="${item.h / 2}" fill="${fill}" stroke="${stroke}" stroke-width="3" />`;
+      const text = item.label ? `<text x="${cx}" y="${cy + 5}" text-anchor="middle" font-size="13" fill="#1c2420">${escapeXml(item.label)}</text>` : '';
+      html = `<img src="data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200">${shapeAttr}${text}</svg>`)}" data-cid="board_${Date.now()}" style="max-width:100%;height:auto;display:inline-block;margin:4px 0;vertical-align:middle" />`;
+    } else if (item.type === 'arrow') {
+      html = `<img src="data:image/svg+xml;utf8,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="140" height="40"><line x1="5" y1="20" x2="130" y2="20" stroke="#1c2420" stroke-width="3" marker-end="url(#h)"/><defs><marker id="h" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon fill="#1c2420" points="0 0,10 3.5,0 7"/></marker></defs></svg>')}" data-cid="board_${Date.now()}" style="max-width:100%;height:auto;display:inline-block;margin:4px 0;vertical-align:middle" />`;
+    } else {
+      return;
+    }
+    if (ref) {
+      const currentHtml = ref.innerHTML || '';
+      ref.innerHTML = currentHtml + html;
+      setPlanField(`lessons.${activeDay}.${phaseKey}`, ref.innerHTML);
+    } else {
+      setPlanField(`lessons.${activeDay}.${phaseKey}`, (plan.lessons[activeDay]?.[phaseKey] || '') + html);
+    }
+    setBoardSelectedId(null);
+    scheduleSave();
+    toast.success(`Added to ${PHASES.find((p) => p.key === phaseKey)?.label || phaseKey}.`);
+  };
+
   const boardToSvg = () => {
     const items = boardItems.map((item) => {
       const { fill, stroke } = BOARD_COLORS.find((c) => c.key === item.color) || BOARD_COLORS[0];
@@ -791,6 +837,7 @@ const LessonNotesEditor = () => {
       color,
       label: type === 'text' ? 'Text' : type === 'image' ? '' : undefined,
       src: type === 'image' ? null : undefined,
+      phase: boardTarget,
     };
     const nextItems = [...boardItems, item];
     setBoardItems(nextItems);
@@ -817,6 +864,7 @@ const LessonNotesEditor = () => {
           h: 90,
           color: boardColor,
           src: reader.result,
+          phase: boardTarget,
         };
         const nextItems = [...boardItems, item];
         setBoardItems(nextItems);
@@ -1336,8 +1384,20 @@ const LessonNotesEditor = () => {
       <div className="flex flex-col h-full relative">
         <div className="flex items-center justify-between border-b border-[#d8d2c6] bg-[#f5f2ec] px-3 py-2">
           <span className="font-semibold text-[#1c2420]">Design board</span>
-          <div className="flex items-center gap-2">
-            {BOARD_COLORS.map((c) => (
+            <div className="flex items-center gap-2">
+              <select
+                value={boardTarget}
+                onChange={(e) => setBoardTarget(e.target.value)}
+                disabled={locked}
+                className="border border-[#d8d2c6] rounded px-1.5 py-1 text-xs text-[#1c2420] focus-visible:ring-2 focus-visible:ring-[#d9a400] disabled:opacity-50"
+                aria-label="Target phase for new board elements"
+                title="New elements go to this phase"
+              >
+                {PHASES.map((p) => (
+                  <option key={p.key} value={p.key}>{p.label}</option>
+                ))}
+              </select>
+              {BOARD_COLORS.map((c) => (
               <button
                 key={c.key}
                 type="button"
@@ -1477,63 +1537,94 @@ const LessonNotesEditor = () => {
             </div>
           )}
         </div>
-        {boardSelectedId && boardItems.some((i) => i.id === boardSelectedId && i.type === 'image') && (
-          <div className="border-t border-[#d8d2c6] bg-[#f5f2ec] px-3 py-2 flex items-center gap-2">
-            <span className="text-[11px] text-[#5b655e] font-semibold">Image size</span>
-            <button
-              type="button"
-              onClick={() => scaleSelectedImage(0.8)}
+        {boardSelectedId && boardItems.some((i) => i.id === boardSelectedId) && (
+          <div className="border-t border-[#d8d2c6] bg-[#f5f2ec] px-3 py-2 flex items-center gap-2 flex-wrap">
+            <span className="text-[11px] text-[#5b655e] font-semibold">Assign to phase</span>
+            <select
+              value={boardItems.find((i) => i.id === boardSelectedId)?.phase || boardTarget}
               disabled={locked}
-              className="p-1 rounded border border-[#d8d2c6] bg-white hover:bg-[#f5f2ec] disabled:opacity-50"
-              title="Scale image down"
-              aria-label="Scale image down"
-            >
-              <ImageMinus className="h-3 w-3" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              onClick={() => scaleSelectedImage(1.25)}
-              disabled={locked}
-              className="p-1 rounded border border-[#d8d2c6] bg-white hover:bg-[#f5f2ec] disabled:opacity-50"
-              title="Scale image up"
-              aria-label="Scale image up"
-            >
-              <ImagePlus className="h-3 w-3" aria-hidden="true" />
-            </button>
-            <label className="text-[11px] text-[#5b655e] mr-1">W</label>
-            <input
-              type="number"
-              disabled={locked}
-              value={boardItems.find((i) => i.id === boardSelectedId)?.w || ''}
               onChange={(e) => {
-                const w = Number(e.target.value);
-                if (!Number.isFinite(w)) return;
-                const item = boardItems.find((i) => i.id === boardSelectedId);
-                if (!item) return;
-                const nextItems = boardItems.map((i) => (i.id === boardSelectedId ? { ...i, w: Math.max(40, w) } : i));
+                const nextItems = boardItems.map((i) => (i.id === boardSelectedId ? { ...i, phase: e.target.value } : i));
                 setBoardItems(nextItems);
                 setPlanField(`lessons.${activeDay}.boardJson`, JSON.stringify(nextItems));
                 scheduleSave();
               }}
-              className="w-12 border border-[#d8d2c6] rounded px-1 py-1 text-[11px] text-[#1c2420] focus-visible:ring-2 focus-visible:ring-[#d9a400] disabled:opacity-50"
-            />
-            <label className="text-[11px] text-[#5b655e] mr-1">H</label>
-            <input
-              type="number"
+              className="border border-[#d8d2c6] rounded px-2 py-1 text-xs text-[#1c2420] focus-visible:ring-2 focus-visible:ring-[#d9a400] disabled:opacity-50"
+            >
+              {PHASES.map((p) => (
+                <option key={p.key} value={p.key}>{p.label}</option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={handleAddSelectedToPhase}
               disabled={locked}
-              value={boardItems.find((i) => i.id === boardSelectedId)?.h || ''}
-              onChange={(e) => {
-                const h = Number(e.target.value);
-                if (!Number.isFinite(h)) return;
-                const item = boardItems.find((i) => i.id === boardSelectedId);
-                if (!item) return;
-                const nextItems = boardItems.map((i) => (i.id === boardSelectedId ? { ...i, h: Math.max(40, h) } : i));
-                setBoardItems(nextItems);
-                setPlanField(`lessons.${activeDay}.boardJson`, JSON.stringify(nextItems));
-                scheduleSave();
-              }}
-              className="w-12 border border-[#d8d2c6] rounded px-1 py-1 text-[11px] text-[#1c2420] focus-visible:ring-2 focus-visible:ring-[#d9a400] disabled:opacity-50"
-            />
+              className="inline-flex items-center gap-1 rounded-lg border border-transparent bg-[#0d6b3b] px-2.5 py-1 text-xs font-semibold text-white shadow-sm hover:bg-[#0a522e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d9a400] disabled:opacity-50"
+              title="Add selected element to its assigned phase"
+              aria-label="Add selected element to phase"
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              Add to phase
+            </button>
+            {boardItems.find((i) => i.id === boardSelectedId)?.type === 'image' && (
+              <>
+                <span className="text-[11px] text-[#5b655e] font-semibold">Image size</span>
+                <button
+                  type="button"
+                  onClick={() => scaleSelectedImage(0.8)}
+                  disabled={locked}
+                  className="p-1 rounded border border-[#d8d2c6] bg-white hover:bg-[#f5f2ec] disabled:opacity-50"
+                  title="Scale image down"
+                  aria-label="Scale image down"
+                >
+                  <ImageMinus className="h-3 w-3" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => scaleSelectedImage(1.25)}
+                  disabled={locked}
+                  className="p-1 rounded border border-[#d8d2c6] bg-white hover:bg-[#f5f2ec] disabled:opacity-50"
+                  title="Scale image up"
+                  aria-label="Scale image up"
+                >
+                  <ImagePlus className="h-3 w-3" aria-hidden="true" />
+                </button>
+                <label className="text-[11px] text-[#5b655e] mr-1">W</label>
+                <input
+                  type="number"
+                  disabled={locked}
+                  value={boardItems.find((i) => i.id === boardSelectedId)?.w || ''}
+                  onChange={(e) => {
+                    const w = Number(e.target.value);
+                    if (!Number.isFinite(w)) return;
+                    const item = boardItems.find((i) => i.id === boardSelectedId);
+                    if (!item) return;
+                    const nextItems = boardItems.map((i) => (i.id === boardSelectedId ? { ...i, w: Math.max(40, w) } : i));
+                    setBoardItems(nextItems);
+                    setPlanField(`lessons.${activeDay}.boardJson`, JSON.stringify(nextItems));
+                    scheduleSave();
+                  }}
+                  className="w-12 border border-[#d8d2c6] rounded px-1 py-1 text-[11px] text-[#1c2420] focus-visible:ring-2 focus-visible:ring-[#d9a400] disabled:opacity-50"
+                />
+                <label className="text-[11px] text-[#5b655e] mr-1">H</label>
+                <input
+                  type="number"
+                  disabled={locked}
+                  value={boardItems.find((i) => i.id === boardSelectedId)?.h || ''}
+                  onChange={(e) => {
+                    const h = Number(e.target.value);
+                    if (!Number.isFinite(h)) return;
+                    const item = boardItems.find((i) => i.id === boardSelectedId);
+                    if (!item) return;
+                    const nextItems = boardItems.map((i) => (i.id === boardSelectedId ? { ...i, h: Math.max(40, h) } : i));
+                    setBoardItems(nextItems);
+                    setPlanField(`lessons.${activeDay}.boardJson`, JSON.stringify(nextItems));
+                    scheduleSave();
+                  }}
+                  className="w-12 border border-[#d8d2c6] rounded px-1 py-1 text-[11px] text-[#1c2420] focus-visible:ring-2 focus-visible:ring-[#d9a400] disabled:opacity-50"
+                />
+              </>
+            )}
           </div>
         )}
         {assetLibraryOpen && (
@@ -1594,31 +1685,6 @@ const LessonNotesEditor = () => {
             </div>
           </div>
         )}
-        <div className="border-t border-[#d8d2c6] bg-[#f5f2ec] px-3 py-2 flex items-center justify-between">
-          <div>
-            <label className="block text-[11px] text-[#5b655e] mb-1">Add board to phase</label>
-            <select
-              className="border border-[#d8d2c6] rounded px-2 py-1.5 text-sm text-[#1c2420] focus-visible:ring-2 focus-visible:ring-[#d9a400]"
-              defaultValue={boardTarget}
-              onChange={(e) => setBoardTarget(e.target.value)}
-              disabled={locked || boardItems.length === 0}
-            >
-              {PHASES.map((p) => (
-                <option key={p.key} value={p.key}>{p.label}</option>
-              ))}
-            </select>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              handleDesignBoardInsert(boardTarget);
-            }}
-            disabled={locked || boardItems.length === 0}
-            className="rounded-md border border-transparent bg-[#0d6b3b] px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-[#0a522e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d9a400] disabled:opacity-60"
-          >
-            Add to phase
-          </button>
-        </div>
       </div>
     );
   };
