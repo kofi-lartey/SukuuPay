@@ -688,6 +688,20 @@ const LessonNoteHeading = ({ weekNumber }) => (
   </header>
 );
 
+const PrintBrand = () => {
+  const now = new Date();
+  const dateTime = `${now.toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: '2-digit' })}, ${now.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}`;
+  return (
+    <div className="lesson-note-print-brand flex items-center justify-between gap-3 border-t-2 border-[#0d6b3b] pt-2">
+      <img src="/sukuupay-logo.png" alt="SukuuPay" className="h-9 w-auto" />
+      <div className="text-right">
+        <p className="text-xs font-extrabold text-[#0d6b3b]">SukuuPay — Collect Every School Fee, Every Term</p>
+        <p className="text-[11px] text-[#5b655e]">{dateTime}</p>
+      </div>
+    </div>
+  );
+};
+
 const getHeaderFieldValue = (field, lesson, plan, className, subjectId, subjectName) => {
   if (field.key === 'weekNumber') return plan.weekNumber;
   if (field.key === 'day') return lesson.day;
@@ -2173,6 +2187,7 @@ const LessonNotesEditor = () => {
             />
         </article>
       ))}
+      <PrintBrand />
     </section>
   );
 
@@ -2330,7 +2345,7 @@ const LessonNotesEditor = () => {
         .lesson-note-phase { width: 20%; }
         .lesson-note-activity { width: 60%; white-space: pre-wrap; }
         .lesson-note-activity-row > td:last-child { width: 20%; }
-        @page { size: A4; margin: 14mm; }
+        @page { size: A4; margin: 0; }
         #lesson-notes-print { display: none; }
         @media print {
           html, body { margin: 0 !important; }
@@ -2352,13 +2367,43 @@ const LessonNotesEditor = () => {
           }
           #lesson-notes-print .lesson-note-print-page {
             display: block !important;
-            width: 100%;
+            width: 210mm;
+            min-height: 296.5mm;
+            padding: 12mm 15mm 38mm 15mm;
+            box-sizing: border-box;
+            position: relative;
             break-inside: auto;
             page-break-inside: auto;
           }
           #lesson-notes-print .lesson-note-print-page + .lesson-note-print-page {
             break-before: page;
             page-break-before: always;
+          }
+          #lesson-notes-print .lesson-note-print-brand {
+            position: fixed !important;
+            bottom: 12mm;
+            left: 15mm;
+            right: 15mm;
+            display: flex !important;
+            align-items: flex-end;
+            justify-content: space-between;
+            gap: 12pt;
+            margin: 0 !important;
+            border-top: 2pt solid #0d6b3b;
+            padding-top: 6pt;
+            z-index: 20;
+          }
+          #lesson-notes-print .lesson-note-print-brand img {
+            height: 28pt;
+            width: auto;
+          }
+          #lesson-notes-print .lesson-note-print-brand p {
+            margin: 0;
+          }
+          #lesson-notes-print .lesson-note-sheet,
+          #lesson-notes-print .lesson-note-table {
+            print-color-adjust: exact;
+            -webkit-print-color-adjust: exact;
           }
           #lesson-notes-print .lesson-note-heading {
             display: block !important;
@@ -2372,6 +2417,20 @@ const LessonNotesEditor = () => {
             margin: 2pt 0;
             font-size: 16pt;
             line-height: 1.25;
+          }
+          #lesson-notes-print .lesson-note-print-brand {
+            display: flex !important;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12pt;
+            margin: 0 0 10pt;
+          }
+          #lesson-notes-print .lesson-note-print-brand img {
+            height: 28pt;
+            width: auto;
+          }
+          #lesson-notes-print .lesson-note-print-brand p {
+            margin: 0;
           }
           #lesson-notes-print .lesson-note-sheet {
             display: block !important;
@@ -2465,7 +2524,7 @@ const LessonNotesEditor = () => {
                 type="button"
                 onClick={handlePrintPlan}
                 disabled={!hasLessons}
-                title="Choose Save as PDF in your browser's print dialog"
+                title="Download the lesson note as a PDF"
                 className="inline-flex items-center gap-2 rounded-xl border border-[#dce4dc] bg-white px-3.5 py-2.5 text-xs font-bold text-[#34443a] transition hover:bg-[#f6faf6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d9a400] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Printer className="h-4 w-4" aria-hidden="true" />
