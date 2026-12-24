@@ -1,3 +1,4 @@
+import Papa from 'papaparse';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
@@ -151,6 +152,9 @@ const LESSON_IMPORT_FIELDS = [
   'phase1Resources',
   'phase2Resources',
   'phase3Resources',
+  'phase1ResourcesHtml',
+  'phase2ResourcesHtml',
+  'phase3ResourcesHtml',
 ];
 const DEMO_LESSON = {
   day: 'Monday',
@@ -190,6 +194,9 @@ const emptyLesson = (day) => ({
   phase1Resources: '',
   phase2Resources: '',
   phase3Resources: '',
+  phase1ResourcesHtml: '',
+  phase2ResourcesHtml: '',
+  phase3ResourcesHtml: '',
   boardJson: null,
 });
 
@@ -212,15 +219,35 @@ const sanitizeImportedHtml = (value) => {
 };
 
 const normalizeImportedPlan = (value, currentPlan) => {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+  let sourceLessons;
+  let weekNumber = currentPlan.weekNumber;
+  let classSize = currentPlan.classSize;
+  let weekEndingDate = currentPlan.weekEndingDate;
+
+  if (Array.isArray(value)) {
+    sourceLessons = value;
+  } else if (value && typeof value === 'object') {
+    if (Array.isArray(value.lessons)) sourceLessons = value.lessons;
+    else if (value.day) sourceLessons = [value];
+    else throw new Error('The JSON file must contain a lesson plan object.');
+
+    const importedWeek = Number(value.weekNumber ?? value.week ?? value.weekNo);
+    if (Number.isInteger(importedWeek) && importedWeek >= 1 && importedWeek <= 14) weekNumber = importedWeek;
+
+    const importedClassSize = Number(value.classSize ?? value.class_size);
+    if (Number.isFinite(importedClassSize) && importedClassSize > 0) classSize = Math.trunc(importedClassSize);
+
+    if (value.weekEndingDate) weekEndingDate = value.weekEndingDate;
+  } else {
     throw new Error('The JSON file must contain a lesson plan object.');
   }
-  if (!Array.isArray(value.lessons) || value.lessons.length === 0 || value.lessons.length > WEEKDAYS.length) {
+
+  if (!Array.isArray(sourceLessons) || sourceLessons.length === 0 || sourceLessons.length > WEEKDAYS.length) {
     throw new Error('The JSON file must include between one and five lessons.');
   }
   const lessons = WEEKDAYS.map((day) => emptyLesson(day));
   const seenDays = new Set();
-  value.lessons.forEach((source) => {
+  sourceLessons.forEach((source) => {
     if (!source || typeof source !== 'object' || !WEEKDAYS.includes(source.day)) {
       throw new Error('Each imported lesson must have a valid weekday.');
     }
@@ -232,18 +259,179 @@ const normalizeImportedPlan = (value, currentPlan) => {
         lesson[field] = field.endsWith('Html') ? sanitizeImportedHtml(source[field]) : source[field];
       }
     });
+    if (lesson.phase1ResourcesHtml && !lesson.phase1Resources) lesson.phase1Resources = stripHtml(lesson.phase1ResourcesHtml);
+    if (lesson.phase2ResourcesHtml && !lesson.phase2Resources) lesson.phase2Resources = stripHtml(lesson.phase2ResourcesHtml);
+    if (lesson.phase3ResourcesHtml && !lesson.phase3Resources) lesson.phase3Resources = stripHtml(lesson.phase3ResourcesHtml);
     lessons[WEEKDAYS.indexOf(source.day)] = lesson;
   });
 
-  const importedWeek = Number(value.weekNumber);
-  const weekNumber = Number.isInteger(importedWeek) && importedWeek >= 1 && importedWeek <= 14
-    ? importedWeek
-    : currentPlan.weekNumber;
   return {
     ...currentPlan,
     weekNumber,
+    classSize,
+    weekEndingDate,
     lessons,
   };
+};
+
+const PHASE_TEXT_KEYS = ['phase1', 'phase2', 'phase3'];
+
+const escapeHtml = (value) =>
+  String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+
+const toRichTextHtml = (value) => {
+  const text = String(value ?? '')
+    .replace(/^\uFEFF/, '')
+    .replace(/\r\n?/g, '\n')
+    .trim();
+  if (!text) return '';
+  if (/<[a-z][^>]*>/i.test(text)) return sanitizeImportedHtml(text);
+  return text
+    .split(/\n{2,}/)
+    .map((block) => `<p>${escapeHtml(block).replace(/\n/g, '<br />')}</p>`)
+    .join('');
+};
+
+const normalizeCsvHeader = (header) =>
+  String(header ?? '')
+    .replace(/^\uFEFF/, '')
+    .trim()
+    .toLowerCase()
+    .replace(/[_-]+/g, ' ')
+    .replace(/\s+/g, ' ');
+
+const CSV_FIELD_ALIASES = {
+  day: ['day', 'weekday', 'day of week', 'dayofweek'],
+  week: ['week', 'week number', 'week no', 'week number of term', 'weekno'],
+  classSize: ['class size', 'classesize', 'learners', 'number of learners', 'student count'],
+  weekEndingDate: ['week ending date', 'weekending date', 'week ending', 'week end date', 'weekend date'],
+  duration: ['duration', 'lesson duration', 'time'],
+  strand: ['strand'],
+  subStrand: ['sub strand', 'substrand'],
+  contentStandard: ['content standard', 'contentstandard', 'content'],
+  indicator: ['indicator'],
+  lessonNo: ['lesson number', 'lesson no', 'lessonno', 'lesson', 'lesson (1 of 2)', 'lesson number of 2'],
+  performanceIndicator: ['performance indicator', 'performanceindicator', 'performance'],
+  coreCompetencies: ['core competencies', 'corecompetencies', 'core competency'],
+  references: ['references', 'reference'],
+  keywords: ['keywords', 'keyword'],
+  phase1: ['phase 1', 'phase1', 'phase one', 'starter', 'phase 1 activities', 'activities phase 1'],
+  phase2: ['phase 2', 'phase2', 'phase two', 'main', 'new learning', 'phase 2 activities', 'activities phase 2'],
+  phase3: ['phase 3', 'phase3', 'phase three', 'reflection', 'phase 3 activities', 'activities phase 3'],
+  phase1Resources: ['phase 1 resources', 'phase1resources', 'starter resources', 'phase 1 resource'],
+  phase2Resources: ['phase 2 resources', 'phase2resources', 'main resources', 'phase 2 resource'],
+  phase3Resources: ['phase 3 resources', 'phase3resources', 'reflection resources', 'phase 3 resource'],
+  resources: ['resources', 'resource', 'materials', 'learning resources'],
+};
+
+const CSV_HEADER_MAP = new Map(
+  Object.entries(CSV_FIELD_ALIASES).flatMap(([field, aliases]) =>
+    aliases.map((alias) => [normalizeCsvHeader(alias), field])
+  )
+);
+
+const resolveCsvField = (header) => CSV_HEADER_MAP.get(normalizeCsvHeader(header));
+
+const rowsToLessonPlan = (text, currentPlan) => {
+  const parsed = Papa.parse(text.replace(/^\uFEFF/, ''), {
+    header: true,
+    skipEmptyLines: true,
+    dynamicTyping: false,
+  });
+
+  if (parsed.errors.some((error) => error.type === 'Quotes' || error.type === 'Delimiter')) {
+    throw new Error('The CSV file is not formatted correctly.');
+  }
+
+  const rows = (parsed.data || []).filter((row) =>
+    Object.values(row).some((value) => String(value ?? '').trim() !== '')
+  );
+
+  if (rows.length === 0) throw new Error('The CSV file does not contain any lesson rows.');
+  if (rows.length > WEEKDAYS.length) throw new Error('The CSV file can contain at most five lessons (Monday-Friday).');
+
+  const lessons = WEEKDAYS.map((day) => emptyLesson(day));
+  const seenDays = new Set();
+  let weekNumber = currentPlan.weekNumber;
+  let classSize = currentPlan.classSize;
+  let weekEndingDate = currentPlan.weekEndingDate;
+
+  rows.forEach((row, index) => {
+    const lesson = emptyLesson('');
+    let day = '';
+    let resources = '';
+    const phaseValues = {};
+
+    Object.entries(row).forEach(([header, value]) => {
+      if (value === undefined || value === null) return;
+      const field = resolveCsvField(header);
+      if (!field) return;
+      const textValue = String(value).trim();
+      if (!textValue && field !== 'weekEndingDate') return;
+
+      if (field === 'day') day = textValue;
+      else if (field === 'week') {
+        const week = Number(textValue);
+        if (Number.isInteger(week) && week >= 1 && week <= 14) weekNumber = week;
+      } else if (field === 'classSize') {
+        const size = Number(textValue);
+        if (Number.isFinite(size) && size > 0) classSize = Math.trunc(size);
+      } else if (field === 'weekEndingDate') weekEndingDate = textValue;
+      else if (field === 'resources') resources = textValue;
+      else if (PHASE_TEXT_KEYS.includes(field)) phaseValues[field] = textValue;
+      else if (field.endsWith('Html')) lesson[field] = sanitizeImportedHtml(textValue);
+      else lesson[field] = textValue;
+    });
+
+    if (!day) {
+      day = rows.length === 1
+        ? currentPlan.lessons?.find(Boolean)?.day || WEEKDAYS[index] || 'Monday'
+        : WEEKDAYS[index];
+    }
+    if (!WEEKDAYS.includes(day)) {
+      throw new Error(`Row ${index + 2} has an invalid day "${day}". Use Monday, Tuesday, Wednesday, Thursday or Friday.`);
+    }
+    if (seenDays.has(day)) throw new Error(`The CSV file contains more than one lesson for ${day}.`);
+    seenDays.add(day);
+
+    Object.entries(phaseValues).forEach(([phase, value]) => {
+      lesson[`${phase}Html`] = toRichTextHtml(value);
+    });
+
+    if (resources) {
+      PHASES.forEach((phase) => {
+        if (!lesson[phase.resourcesKey]) lesson[phase.resourcesKey] = resources;
+      });
+    }
+
+    lessons[WEEKDAYS.indexOf(day)] = lesson;
+  });
+
+  return { ...currentPlan, weekNumber, classSize, weekEndingDate, lessons };
+};
+
+const parseLessonNoteFile = (text, fileName, currentPlan) => {
+  const cleanText = text.replace(/^\uFEFF/, '');
+  const trimmed = cleanText.trim();
+  const lowerName = fileName.toLowerCase();
+  const isJson = lowerName.endsWith('.json') ||
+    (!lowerName.endsWith('.csv') && (trimmed.startsWith('{') || trimmed.startsWith('[')));
+
+  if (isJson) {
+    let parsed;
+    try {
+      parsed = JSON.parse(trimmed);
+    } catch {
+      throw new Error('The JSON file is not valid JSON.');
+    }
+    return normalizeImportedPlan(parsed, currentPlan);
+  }
+
+  return rowsToLessonPlan(cleanText, currentPlan);
 };
 
 const initialPlan = (subjectId, className) => ({
@@ -281,12 +469,55 @@ const formatLessonDate = (value) => {
     : date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 };
 
+const parseBoardItems = (boardJson) => {
+  if (!boardJson) return [];
+  try {
+    const parsed = typeof boardJson === 'string' ? JSON.parse(boardJson) : boardJson;
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+};
+
+const stripBoardContent = (html, boardItems) => {
+  if (!html || !boardItems.length) return html;
+  const ids = new Set(boardItems.map((item) => item.id));
+  const parsed = new DOMParser().parseFromString(String(html), 'text/html');
+  parsed.body.querySelectorAll('[data-cid]').forEach((node) => {
+    const cid = node.getAttribute('data-cid') || '';
+    if (cid.startsWith('board_') || ids.has(cid)) node.remove();
+  });
+  return parsed.body.innerHTML;
+};
+
+const stripEditorChrome = (html) => {
+  if (!html) return html;
+  const parsed = new DOMParser().parseFromString(String(html), 'text/html');
+  parsed.body.querySelectorAll('.ll-drag-handle, .ll-resize-handle').forEach((el) => el.remove());
+  parsed.body.querySelectorAll('.ln-selected').forEach((el) => el.classList.remove('ln-selected'));
+  return parsed.body.innerHTML;
+};
+
+const getTransformOffset = (el) => {
+  const match = String(el.style.transform || '').match(/translate\(([-0-9.]+)px,\s*([-0-9.]+)px\)/);
+  return match ? { x: Number(match[1]), y: Number(match[2]) } : { x: 0, y: 0 };
+};
+
+const renderResourceValue = (value) => {
+  if (!value) return '—';
+  const text = String(value);
+  return /<[^>]+>/i.test(text)
+    ? <div dangerouslySetInnerHTML={{ __html: sanitizeImportedHtml(stripEditorChrome(text)) }} />
+    : <span>{text}</span>;
+};
+
 const LessonNoteSheet = ({
   lesson,
   plan,
   className,
   subjectId,
   subjectName,
+  boardItems = [],
 }) => {
   return (
     <article className="lesson-note-sheet overflow-hidden border border-[#565656] bg-white text-[#171717]">
@@ -353,17 +584,95 @@ const LessonNoteSheet = ({
             <th colSpan={4}>Learners Activities</th>
             <th>Resources</th>
           </tr>
-          {PHASES.map((phase, index) => (
-            <tr className="lesson-note-activity-row" key={phase.key}>
-              <td className="lesson-note-phase">
-                PHASE {index + 1}: <strong>{index === 1 ? 'MAIN' : phase.label.toUpperCase()}</strong>
-              </td>
-              <td colSpan={4} className="lesson-note-activity">
-                {stripHtml(lesson[phase.key]) || '—'}
-              </td>
-              <td>{lesson[phase.resourcesKey] || '—'}</td>
-            </tr>
-          ))}
+          {PHASES.map((phase, index) => {
+            const phaseBoardItems = boardItems.filter((item) => item.phase === phase.key);
+            const phaseHtml = stripEditorChrome(stripBoardContent(lesson[phase.key], phaseBoardItems));
+            return (
+              <tr className="lesson-note-activity-row" key={phase.key}>
+                <td className="lesson-note-phase">
+                  PHASE {index + 1}: <strong>{index === 1 ? 'MAIN' : phase.label.toUpperCase()}</strong>
+                </td>
+                <td colSpan={4} className="lesson-note-activity">
+                  {stripHtml(phaseHtml) ? (
+                    <div dangerouslySetInnerHTML={{ __html: phaseHtml }} />
+                  ) : '—'}
+                  {phaseBoardItems.length > 0 && (
+                    <div className="mt-2 aspect-[3/2] w-full overflow-hidden rounded-lg border border-[#e5e9e3] bg-[#fbfcfa]">
+                      <div className="relative h-full w-full">
+                        {phaseBoardItems.map((item) => {
+                          const color = BOARD_COLORS.find((c) => c.key === item.color) || BOARD_COLORS[0];
+                          const left = Math.max(0, Math.min(100, ((item.x || 0) / 600) * 100));
+                          const top = Math.max(0, Math.min(100, ((item.y || 0) / 400) * 100));
+                          const width = Math.max(10, Math.min(100 - left, ((item.w || 100) / 600) * 100));
+                          const height = Math.max(10, Math.min(100 - top, ((item.h || 80) / 400) * 100));
+                          const position = {
+                            left: `${left}%`,
+                            top: `${top}%`,
+                            width: `${width}%`,
+                            height: `${height}%`,
+                            position: 'absolute',
+                          };
+                          if (item.type === 'image' && item.src) {
+                            return (
+                              <img
+                                key={item.id}
+                                src={item.src}
+                                alt={item.label || 'Board image'}
+                                className="absolute object-contain"
+                                style={position}
+                              />
+                            );
+                          }
+                          if (item.type === 'box' || item.type === 'oval') {
+                            return (
+                              <div
+                                key={item.id}
+                                className="absolute flex items-center justify-center overflow-hidden border-2 px-1 text-center text-xs"
+                                style={{
+                                  ...position,
+                                  borderColor: color.stroke,
+                                  backgroundColor: color.fill,
+                                  color: '#1c2420',
+                                  borderRadius: item.type === 'oval' ? '9999px' : '4px',
+                                }}
+                              >
+                                {item.label || (item.type === 'box' ? 'Box' : 'Oval')}
+                              </div>
+                            );
+                          }
+                          if (item.type === 'arrow') {
+                            return (
+                              <div
+                                key={item.id}
+                                className="absolute flex items-center justify-center text-lg"
+                                style={{ ...position, color: color.stroke }}
+                              >
+                                →
+                              </div>
+                            );
+                          }
+                          return (
+                            <div
+                              key={item.id}
+                              className="absolute flex items-center justify-center overflow-hidden rounded px-1 text-center text-xs"
+                              style={{
+                                ...position,
+                                backgroundColor: color.fill,
+                                border: `2px solid ${color.stroke}`,
+                              }}
+                            >
+                              {item.label || 'Text'}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </td>
+                <td>{renderResourceValue(lesson[`${phase.key.replace('Html', 'Resources')}Html`] || lesson[phase.resourcesKey])}</td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </article>
@@ -418,16 +727,21 @@ const LessonNotesEditor = () => {
   const [contentCategory, setContentCategory] = useState('');
   const [contentSubject, setContentSubject] = useState('');
   const [contentTargetPhase, setContentTargetPhase] = useState('phase1Html');
+  const [contentTargetColumn, setContentTargetColumn] = useState('activities');
+  const [resourcesNonce, setResourcesNonce] = useState(0);
   const [equationEditorOpen, setEquationEditorOpen] = useState(false);
   const [equationSource, setEquationSource] = useState('');
   const [equationTarget, setEquationTarget] = useState(null); // { phaseKey, cid }
   const [submitting, setSubmitting] = useState(false);
   const [withdrawing, setWithdrawing] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [importRevealKey, setImportRevealKey] = useState(0);
 
   const lessonIndexRef = useRef(activeDay);
   const prevDayRef = useRef(activeDay);
   const phaseRefs = useRef({});
+  const resourceRefs = useRef({});
+  const lastPhaseRangeRef = useRef(null);
   const importInputRef = useRef(null);
   const saveTimer = useRef(null);
   const lastSavedSerial = useRef(0);
@@ -459,7 +773,10 @@ const LessonNotesEditor = () => {
         if (!next.lessons[i]) continue;
         for (const { key } of PHASES) {
           const ref = phaseRefs.current[`${i}-${key}`];
-          if (ref) next.lessons[i][key] = ref.innerHTML || '';
+          if (ref) {
+            ref.querySelectorAll('.ln-selected').forEach((el) => el.classList.remove('ln-selected'));
+            next.lessons[i][key] = ref.innerHTML || '';
+          }
         }
       }
       return next;
@@ -516,15 +833,17 @@ const LessonNotesEditor = () => {
 
     setImporting(true);
     try {
-      const imported = normalizeImportedPlan(JSON.parse(await file.text()), plan);
+      const imported = parseLessonNoteFile(await file.text(), file.name, plan);
       if (saveTimer.current) clearTimeout(saveTimer.current);
       lastSavedSerial.current += 1;
       setPlan(imported);
       setActiveDay(WEEKDAYS.findIndex((_, index) => Boolean(imported.lessons[index])));
+      setImportRevealKey((key) => key + 1);
+      setResourcesNonce((n) => n + 1);
       scheduleSave(imported);
       toast.success('Lesson notes imported and saved.');
     } catch (error) {
-      toast.error(error instanceof SyntaxError ? 'The selected file is not valid JSON.' : error.message || 'The lesson notes could not be imported.');
+      toast.error(error.message || 'The lesson notes could not be imported.');
     } finally {
       setImporting(false);
     }
@@ -612,6 +931,7 @@ const LessonNotesEditor = () => {
           ...current,
           classSize: current.classSize || classSize,
         }));
+        setResourcesNonce((n) => n + 1);
         setLoading(false);
       }
     };
@@ -630,6 +950,21 @@ const LessonNotesEditor = () => {
       }
     }
   };
+
+  useEffect(() => {
+    if (importRevealKey === 0) return;
+    hydrateActiveDay();
+  }, [importRevealKey]);
+
+  useEffect(() => {
+    for (const p of PHASES) {
+      const ref = resourceRefs.current[`${activeDay}-resources-${p.resourcesKey}`];
+      if (!ref) continue;
+      const html = plan.lessons[activeDay]?.[`${p.resourcesKey}Html`];
+      const plain = plan.lessons[activeDay]?.[p.resourcesKey] || '';
+      ref.innerHTML = html || escapeHtml(plain);
+    }
+  }, [activeDay, resourcesNonce]);
 
   useEffect(() => {
     // Persist any in-flight edits of the day we are leaving before hydrating
@@ -680,12 +1015,35 @@ const LessonNotesEditor = () => {
     scheduleSave();
   };
 
-  const insertHtmlAtCursor = (ref, html) => {
+  const recordPhaseSelection = (key, ref) => {
     if (!ref) return;
-    ref.focus();
-    const sel = document.getSelection();
-    if (!sel) return;
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0) return;
     const range = sel.getRangeAt(0);
+    if (ref.contains(range.startContainer) || ref.contains(range.endContainer)) {
+      lastPhaseRangeRef.current = { key, range: range.cloneRange() };
+    }
+  };
+
+  const restorePhaseRange = (key, ref) => {
+    const saved = lastPhaseRangeRef.current;
+    if (!saved || saved.key !== key || !ref) return null;
+    if (!(ref.contains(saved.range.startContainer) || ref.contains(saved.range.endContainer))) return null;
+    const sel = window.getSelection();
+    if (!sel) return null;
+    sel.removeAllRanges();
+    sel.addRange(saved.range);
+    return saved.range;
+  };
+
+  const insertHtmlAtRange = (ref, range, html) => {
+    if (!ref || !range) return false;
+    if (!(ref.contains(range.startContainer) || ref.contains(range.endContainer))) return false;
+    ref.focus();
+    const sel = window.getSelection();
+    if (!sel) return false;
+    sel.removeAllRanges();
+    sel.addRange(range);
     range.deleteContents();
     const el = document.createElement('div');
     el.innerHTML = html;
@@ -696,6 +1054,39 @@ const LessonNotesEditor = () => {
     sel.removeAllRanges();
     sel.addRange(range);
     scheduleSave();
+    return true;
+  };
+
+  const insertContentIntoCell = (phaseKey, column, html) => {
+    const isResources = column === 'resources';
+    const resourceKey = isResources ? phaseKey.replace(/Html$/, 'Resources') : phaseKey;
+    const key = `${activeDay}-${isResources ? `resources-${resourceKey}` : phaseKey}`;
+    const ref = isResources ? resourceRefs.current[key] : phaseRefs.current[key];
+    if (!ref) {
+      toast.warning('Click inside the phase cell first, then choose the content again.');
+      return false;
+    }
+    const restored = restorePhaseRange(key, ref);
+    let ok;
+    if (restored) {
+      ok = insertHtmlAtRange(ref, restored, html);
+    } else {
+      const range = document.createRange();
+      range.selectNodeContents(ref);
+      range.collapse(false);
+      ok = insertHtmlAtRange(ref, range, html);
+    }
+    if (ok) {
+      const value = ref.innerHTML || '';
+      if (isResources) {
+        setPlanField(`lessons.${activeDay}.${resourceKey}Html`, value);
+        setPlanField(`lessons.${activeDay}.${resourceKey}`, stripHtml(value));
+      } else {
+        setPlanField(`lessons.${activeDay}.${phaseKey}`, value);
+      }
+      scheduleSave();
+    }
+    return ok;
   };
 
   const handleInsertImage = (phaseKey) => {
@@ -707,9 +1098,8 @@ const LessonNotesEditor = () => {
       if (!file) return;
       const reader = new FileReader();
       reader.onload = () => {
-        const ref = phaseRefs.current[`${activeDay}-${phaseKey}`];
         const imgHtml = `<img src="${reader.result}" data-cid="img_${Date.now()}" style="max-width:100%;height:auto;display:inline-block;" />`;
-        insertHtmlAtCursor(ref, imgHtml);
+        insertContentIntoCell(phaseKey, 'activities', imgHtml);
       };
       reader.readAsDataURL(file);
     };
@@ -717,7 +1107,6 @@ const LessonNotesEditor = () => {
   };
 
   const handleInsertShape = (type, phaseKey) => {
-    const ref = phaseRefs.current[`${activeDay}-${phaseKey}`];
     const cid = `shape_${Date.now()}`;
     const color = boardColor;
     const { fill, stroke } = BOARD_COLORS.find((c) => c.key === color) || BOARD_COLORS[0];
@@ -729,7 +1118,7 @@ const LessonNotesEditor = () => {
     } else {
       html = `<div data-cid="${cid}" data-type="arrow" data-color="${color}" class="ln-shape ln-arrow" style="display:inline-block;border:3px solid ${stroke};background:${fill};width:90px;height:60px;text-align:center;line-height:60px;font-size:13px;color:#1c2420;cursor:pointer;" contenteditable="true" spellcheck="false">&#8594;</div>`;
     }
-    insertHtmlAtCursor(ref, html);
+    insertContentIntoCell(phaseKey, 'activities', html);
   };
 
   const handleDesignBoardInsert = (phaseKey) => {
@@ -767,9 +1156,9 @@ const LessonNotesEditor = () => {
     const ref = phaseRefs.current[`${activeDay}-${phaseKey}`];
     let html;
     if (item.type === 'image' && item.src) {
-      html = `<img src="${item.src}" data-cid="board_${Date.now()}" style="max-width:100%;height:auto;display:inline-block;margin:4px 0;vertical-align:middle" />`;
+      html = `<img src="${item.src}" data-cid="${item.id}" style="max-width:100%;height:auto;display:inline-block;margin:4px 0;vertical-align:middle" />`;
     } else if (item.type === 'text') {
-      html = `<span data-cid="board_${Date.now()}" style="display:inline;padding:2px 6px;border-radius:4px;background:${BOARD_COLORS.find((c) => c.key === item.color)?.fill || '#fde9dc'};border:2px solid ${BOARD_COLORS.find((c) => c.key === item.color)?.stroke || '#c9623a'};font-size:14px;margin:4px 0">${item.label || 'Text'}</span>`;
+      html = `<span data-cid="${item.id}" style="display:inline;padding:2px 6px;border-radius:4px;background:${BOARD_COLORS.find((c) => c.key === item.color)?.fill || '#fde9dc'};border:2px solid ${BOARD_COLORS.find((c) => c.key === item.color)?.stroke || '#c9623a'};font-size:14px;margin:4px 0">${item.label || 'Text'}</span>`;
     } else if (item.type === 'box' || item.type === 'oval') {
       const { fill, stroke } = BOARD_COLORS.find((c) => c.key === item.color) || BOARD_COLORS[0];
       const shape = item.type === 'box' ? 'rect' : 'ellipse';
@@ -778,9 +1167,9 @@ const LessonNotesEditor = () => {
         ? `<rect x="${cx - item.w / 2}" y="${cy - item.h / 2}" width="${item.w}" height="${item.h}" rx="6" fill="${fill}" stroke="${stroke}" stroke-width="3" />`
         : `<ellipse cx="${cx}" cy="${cy}" rx="${item.w / 2}" ry="${item.h / 2}" fill="${fill}" stroke="${stroke}" stroke-width="3" />`;
       const text = item.label ? `<text x="${cx}" y="${cy + 5}" text-anchor="middle" font-size="13" fill="#1c2420">${escapeXml(item.label)}</text>` : '';
-      html = `<img src="data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200">${shapeAttr}${text}</svg>`)}" data-cid="board_${Date.now()}" style="max-width:100%;height:auto;display:inline-block;margin:4px 0;vertical-align:middle" />`;
+      html = `<img src="data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200">${shapeAttr}${text}</svg>`)}" data-cid="${item.id}" style="max-width:100%;height:auto;display:inline-block;margin:4px 0;vertical-align:middle" />`;
     } else if (item.type === 'arrow') {
-      html = `<img src="data:image/svg+xml;utf8,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="140" height="40"><line x1="5" y1="20" x2="130" y2="20" stroke="#1c2420" stroke-width="3" marker-end="url(#h)"/><defs><marker id="h" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon fill="#1c2420" points="0 0,10 3.5,0 7"/></marker></defs></svg>')}" data-cid="board_${Date.now()}" style="max-width:100%;height:auto;display:inline-block;margin:4px 0;vertical-align:middle" />`;
+      html = `<img src="data:image/svg+xml;utf8,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="140" height="40"><line x1="5" y1="20" x2="130" y2="20" stroke="#1c2420" stroke-width="3" marker-end="url(#h)"/><defs><marker id="h" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon fill="#1c2420" points="0 0,10 3.5,0 7"/></marker></defs></svg>')}" data-cid="${item.id}" style="max-width:100%;height:auto;display:inline-block;margin:4px 0;vertical-align:middle" />`;
     } else {
       return;
     }
@@ -970,7 +1359,15 @@ const LessonNotesEditor = () => {
     const move = (ev) => {
       const d = boardDragRef.current;
       if (!d || d.itemId !== item.id) return;
-      setBoardItems((current) => current.map((i) => (i.id === item.id ? { ...i, x: d.offsetX + (ev.clientX - d.startX), y: d.offsetY + (ev.clientY - d.startY) } : i)));
+      setBoardItems((current) => {
+        const next = current.map((i) => (i.id === item.id ? {
+          ...i,
+          x: Math.max(0, Math.min(600 - (i.w || 100), d.offsetX + (ev.clientX - d.startX))),
+          y: Math.max(0, Math.min(400 - (i.h || 80), d.offsetY + (ev.clientY - d.startY))),
+        } : i));
+        boardItemsRef.current = next;
+        return next;
+      });
     };
     const up = () => { boardDragRef.current = null; setPlanField(`lessons.${activeDay}.boardJson`, JSON.stringify(boardItemsRef.current)); scheduleSave(); };
     window.addEventListener('mousemove', move);
@@ -984,7 +1381,17 @@ const LessonNotesEditor = () => {
     const move = (ev) => {
       const d = boardDragRef.current;
       if (!d || d.mode !== 'resize' || d.itemId !== item.id) return;
-      setBoardItems((current) => current.map((i) => (i.id === item.id ? { ...i, w: Math.max(40, d.offsetW + (ev.clientX - d.startX)), h: Math.max(40, d.offsetH + (ev.clientY - d.startY)), x: d.offsetX, y: d.offsetY } : i)));
+      setBoardItems((current) => {
+        const next = current.map((i) => (i.id === item.id ? {
+          ...i,
+          w: Math.max(40, Math.min(600 - d.offsetX, d.offsetW + (ev.clientX - d.startX))),
+          h: Math.max(40, Math.min(400 - d.offsetY, d.offsetH + (ev.clientY - d.startY))),
+          x: d.offsetX,
+          y: d.offsetY,
+        } : i));
+        boardItemsRef.current = next;
+        return next;
+      });
     };
     const up = () => { boardDragRef.current = null; setPlanField(`lessons.${activeDay}.boardJson`, JSON.stringify(boardItemsRef.current)); scheduleSave(); };
     window.addEventListener('mousemove', move);
@@ -1027,25 +1434,28 @@ const LessonNotesEditor = () => {
       const startY = e.clientY;
       const startW = figure.offsetWidth;
       const startH = figure.offsetHeight;
-      const startLeft = figure.offsetLeft;
-      const startTop = figure.offsetTop;
+      const cell = figure.closest('div[contenteditable="true"]') || figure.closest('td');
+      const cellRect = cell?.getBoundingClientRect();
 
       figure.classList.add('ll-resizing');
 
       const onMove = (ev) => {
-        let newW = startW, newH = startH, newLeft = startLeft, newTop = startTop;
+        let newW = startW, newH = startH;
         const dx = ev.clientX - startX;
         const dy = ev.clientY - startY;
 
         if (handle === 'se' || handle === 'ne') newW = Math.max(40, startW + dx);
         if (handle === 'se' || handle === 'sw') newH = Math.max(40, startH + dy);
-        if (handle === 'nw' || handle === 'sw') { newW = Math.max(40, startW - dx); newLeft = startLeft + (startW - newW); }
-        if (handle === 'nw' || handle === 'ne') { newH = Math.max(40, startH - dy); newTop = startTop + (startH - newH); }
+        if (handle === 'nw' || handle === 'sw') newW = Math.max(40, startW - dx);
+        if (handle === 'nw' || handle === 'ne') newH = Math.max(40, startH - dy);
+
+        if (cellRect) {
+          newW = Math.min(Math.max(40, cellRect.width - 32), newW);
+          newH = Math.min(Math.max(40, cellRect.height - 32), newH);
+        }
 
         figure.style.width = `${newW}px`;
         figure.style.height = `${newH}px`;
-        figure.style.left = `${newLeft}px`;
-        figure.style.top = `${newTop}px`;
       };
 
       const onUp = () => {
@@ -1061,20 +1471,32 @@ const LessonNotesEditor = () => {
     }
 
     // Check if clicking on drag handle
-    if (target.classList.contains('ll-drag-handle')) {
-      e.preventDefault();
-      e.stopPropagation();
-      const startX = e.clientX;
-      const startY = e.clientY;
-      const startLeft = figure.offsetLeft;
-      const startTop = figure.offsetTop;
-
+    const startFigureDrag = (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const startX = ev.clientX;
+      const startY = ev.clientY;
+      const cell = figure.closest('div[contenteditable="true"]') || figure.closest('td');
+      const cellRect = cell?.getBoundingClientRect();
+      const start = getTransformOffset(figure);
+      figure.style.transform = 'none';
+      const layoutRect = figure.getBoundingClientRect();
+      figure.style.transform = `translate(${start.x}px, ${start.y}px)`;
       figure.classList.add('ll-dragging');
-      figure.style.position = 'absolute';
 
-      const onMove = (ev) => {
-        figure.style.left = `${startLeft + (ev.clientX - startX)}px`;
-        figure.style.top = `${startTop + (ev.clientY - startY)}px`;
+      const onMove = (moveEv) => {
+        const dx = start.x + (moveEv.clientX - startX);
+        const dy = start.y + (moveEv.clientY - startY);
+        let minDx = -Infinity, maxDx = Infinity, minDy = -Infinity, maxDy = Infinity;
+        if (cellRect) {
+          minDx = cellRect.left - layoutRect.left + 8;
+          maxDx = cellRect.right - layoutRect.right - 8;
+          minDy = cellRect.top - layoutRect.top + 8;
+          maxDy = cellRect.bottom - layoutRect.bottom - 8;
+        }
+        const clampedDx = Math.max(minDx, Math.min(maxDx, dx));
+        const clampedDy = Math.max(minDy, Math.min(maxDy, dy));
+        figure.style.transform = `translate(${clampedDx}px, ${clampedDy}px)`;
       };
 
       const onUp = () => {
@@ -1086,6 +1508,10 @@ const LessonNotesEditor = () => {
 
       window.addEventListener('mousemove', onMove);
       window.addEventListener('mouseup', onUp);
+    };
+
+    if (target.classList.contains('ll-drag-handle')) {
+      startFigureDrag(e);
       return;
     }
   };
@@ -1104,11 +1530,21 @@ const LessonNotesEditor = () => {
   };
 
   const handleRemoveSelected = (phaseKey) => {
-    const ref = phaseRefs.current[`${activeDay}-${phaseKey}`];
-    if (!ref) return;
-    const selected = ref.querySelector('[data-cid].ln-selected');
-    if (selected) selected.remove();
-    scheduleSave();
+    const resourceKey = phaseKey.replace(/Html$/, 'Resources');
+    const refs = [
+      phaseRefs.current[`${activeDay}-${phaseKey}`],
+      resourceRefs.current[`${activeDay}-resources-${resourceKey}`],
+    ];
+    for (const ref of refs) {
+      if (!ref) continue;
+      const selected = ref.querySelector('[data-cid].ln-selected');
+      if (selected) {
+        selected.remove();
+        scheduleSave();
+        return;
+      }
+    }
+    toast.warning('Select a shape first.');
   };
 
   const handleResizeSelected = (phaseKey, delta) => {
@@ -1421,13 +1857,13 @@ const LessonNotesEditor = () => {
             </button>
             <button
               type="button"
-              onClick={() => setContentLibraryOpen(true)}
-              disabled={locked}
+              onClick={() => importInputRef.current?.click()}
+              disabled={locked || importing}
               className="ml-2 p-1.5 rounded border border-[#d8d2c6] bg-white hover:bg-[#f5f2ec] focus-visible:ring-2 focus-visible:ring-[#d9a400] text-[#1c2420] disabled:opacity-50"
               title="Import lesson note"
               aria-label="Import lesson note"
             >
-              <Plus className="h-4 w-4" aria-hidden="true" />
+              <FileUp className="h-4 w-4" aria-hidden="true" />
             </button>
             <button
               type="button"
@@ -1707,6 +2143,7 @@ const LessonNotesEditor = () => {
                   className={className}
                   subjectId={subjectId}
                   subjectName={subjectName}
+                  boardItems={parseBoardItems(previewLesson.boardJson)}
                 />
               </div>
             ))}
@@ -1725,13 +2162,14 @@ const LessonNotesEditor = () => {
       {plan.lessons.map((printLesson, index) => printLesson && (
         <article className="lesson-note-print-page" key={`${printLesson.day}-${index}`}>
           <LessonNoteHeading weekNumber={plan.weekNumber} />
-          <LessonNoteSheet
-            lesson={printLesson}
-            plan={plan}
-            className={className}
-            subjectId={subjectId}
-            subjectName={subjectName}
-          />
+<LessonNoteSheet
+              lesson={printLesson}
+              plan={plan}
+              className={className}
+              subjectId={subjectId}
+              subjectName={subjectName}
+              boardItems={parseBoardItems(printLesson.boardJson)}
+            />
         </article>
       ))}
     </section>
@@ -1961,6 +2399,11 @@ const LessonNotesEditor = () => {
           }
           #lesson-notes-print .lesson-note-activity-row { break-inside: avoid; }
           #lesson-notes-print .lesson-note-activity { white-space: pre-wrap; }
+          #lesson-notes-print .ll-insert { break-inside: avoid; page-break-inside: avoid; }
+          #lesson-notes-print .ll-insert .ll-drag-handle,
+          #lesson-notes-print .ll-insert .ll-resize-handle { display: none !important; }
+          #lesson-notes-print .ln-selected { outline: none !important; }
+          #lesson-notes-print .ll-insert figcaption { white-space: nowrap; }
         }
       `}</style>
       <div className="lesson-note-editor-screen mx-auto max-w-[1320px] space-y-5 px-4 py-6 sm:px-6 lg:px-8">
@@ -2003,18 +2446,18 @@ const LessonNotesEditor = () => {
               <input
                 ref={importInputRef}
                 type="file"
-                accept="application/json,.json"
+                accept=".csv,.json,text/csv,application/json"
                 className="hidden"
                 onChange={handleImportPlan}
                 disabled={locked || importing}
               />
               <button
                 type="button"
-                onClick={() => setContentLibraryOpen(true)}
-                disabled={locked}
+                onClick={() => importInputRef.current?.click()}
+                disabled={locked || importing}
                 className="inline-flex items-center gap-2 rounded-xl border border-[#dce4dc] bg-white px-3.5 py-2.5 text-xs font-bold text-[#34443a] transition hover:bg-[#f6faf6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d9a400] disabled:cursor-not-allowed disabled:opacity-50"
               >
-                <Plus className="h-4 w-4" aria-hidden="true" />
+                <FileUp className="h-4 w-4" aria-hidden="true" />
                 Import lesson note
               </button>
               <button
@@ -2056,7 +2499,7 @@ const LessonNotesEditor = () => {
                 type="button"
                 role="tab"
                 aria-selected={activeTab === t.key}
-                onClick={() => setActiveTab(t.key)}
+                onClick={() => { syncContentFromDom(); setActiveTab(t.key); }}
                 className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition ${
                   activeTab === t.key
                     ? 'bg-[#0d6b3b] text-white shadow-sm'
@@ -2153,10 +2596,10 @@ const LessonNotesEditor = () => {
                               <div className="flex items-center gap-2">
                                 <button
                                   type="button"
-                                  onClick={() => { setContentTargetPhase(p.key); setContentLibraryOpen(true); }}
+                                  onClick={() => { setContentTargetPhase(p.key); setContentTargetColumn('activities'); setContentLibraryOpen(true); }}
                                   disabled={locked}
                                   className="inline-flex items-center justify-center rounded-lg border border-[#dce4dc] bg-white p-1.5 text-[#34443a] transition hover:bg-[#f6faf6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d9a400] disabled:cursor-not-allowed disabled:opacity-50"
-                                  title="Import lesson note"
+                                  title="Import content"
                                   aria-label={`Import content into ${p.label}`}
                                 >
                                   <Plus className="h-3.5 w-3.5" aria-hidden="true" />
@@ -2212,9 +2655,39 @@ const LessonNotesEditor = () => {
                                 >
                                   <Trash2 className="h-3 w-3" aria-hidden="true" />
                                 </button>
-                                  <input
-                                    type="text"
-                                    value={phaseDuration}
+<button
+                                  type="button"
+                                  onClick={() => {
+                                    const sourceRef = phaseRefs.current[`${activeDay}-${p.key}`];
+                                    const selected = sourceRef?.querySelector('[data-cid].ln-selected');
+                                    if (!selected) {
+                                      toast.warning('Select a shape first.');
+                                      return;
+                                    }
+                                    const target = window.prompt('Move the selected shape to which phase? Enter phase1, phase2 or phase3', 'phase2Html');
+                                    if (!target) return;
+                                    const targetKey = target.trim();
+                                    if (!['phase1Html', 'phase2Html', 'phase3Html'].includes(targetKey)) {
+                                      toast.warning('Enter phase1, phase2 or phase3.');
+                                      return;
+                                    }
+                                    const html = selected.outerHTML;
+                                    selected.remove();
+                                    insertContentIntoCell(targetKey, 'activities', html);
+                                    scheduleSave();
+                                    toast.success('Shape moved to the selected phase.');
+                                  }}
+                                  disabled={locked}
+                                  className="inline-flex items-center gap-1 rounded-lg border border-transparent bg-[#0d6b3b] px-2 py-1 text-xs font-semibold text-white shadow-sm hover:bg-[#0a522e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d9a400] disabled:cursor-not-allowed disabled:opacity-50"
+                                  title="Move selected shape to another phase"
+                                  aria-label="Move selected shape to another phase"
+                                >
+                                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                                  Move
+                                </button>
+                                <input
+                                  type="text"
+                                  value={phaseDuration}
                                     onChange={(e) => {
                                       const val = e.target.value;
                                       setPlanField(`lessons.${activeDay}.${p.key}Duration`, val);
@@ -2243,22 +2716,33 @@ const LessonNotesEditor = () => {
                                 data-placeholder="Write the activity for this phase…"
                                 className="min-h-[150px] rounded-xl border border-transparent px-2 py-2 text-sm leading-6 text-[#26342b] outline-none transition focus:border-[#dce4dc] focus:bg-[#fbfcfa] focus:ring-2 focus:ring-[#0d6b3b]/10 empty:before:text-[#a0aaa2] empty:before:content-[attr(data-placeholder)] relative"
                                 onInput={handlePhaseInput(p.key)}
+                                onSelect={() => recordPhaseSelection(`${activeDay}-${p.key}`, phaseRefs.current[`${activeDay}-${p.key}`])}
+                                onBlur={() => recordPhaseSelection(`${activeDay}-${p.key}`, phaseRefs.current[`${activeDay}-${p.key}`])}
                               />
                             </div>
                             <div className="border-t border-[#e8ece6] bg-[#fbfcfa] px-4 py-3">
                               <label className="mb-1.5 block text-[10px] font-extrabold uppercase tracking-[0.12em] text-[#657168]">
                                 Resources
                               </label>
-                              <input
-                                className="w-full rounded-lg border border-[#e1e7e0] bg-white px-3 py-2 text-xs text-[#26342b] outline-none transition placeholder:text-[#a0aaa2] focus:border-[#0d6b3b]/50 focus:ring-2 focus:ring-[#0d6b3b]/10 disabled:bg-transparent"
-                                placeholder="Add books, materials or links"
-                                value={lesson[p.resourcesKey] || ''}
-                                onChange={(e) => {
-                                  setPlanField(`lessons.${activeDay}.${p.resourcesKey}`, e.target.value);
-                                  scheduleSave();
-                                }}
-                                disabled={locked}
-                              />
+                              <div
+                                  key={`${activeDay}-${resourcesNonce}`}
+                                  ref={(el) => (resourceRefs.current[`${activeDay}-resources-${p.resourcesKey}`] = el)}
+                                  contentEditable={!locked}
+                                  suppressContentEditableWarning
+                                  data-placeholder="Add books, materials or links"
+                                  className="min-h-[60px] rounded-lg border border-[#e1e7e0] bg-white px-3 py-2 text-xs leading-5 text-[#26342b] outline-none transition placeholder:text-[#a0aaa2] focus:border-[#0d6b3b]/50 focus:ring-2 focus:ring-[#0d6b3b]/10 disabled:bg-transparent"
+                                  onInput={() => {
+                                    const ref = resourceRefs.current[`${activeDay}-resources-${p.resourcesKey}`];
+                                    if (!ref) return;
+                                    const html = ref.innerHTML || '';
+                                    setPlanField(`lessons.${activeDay}.${p.resourcesKey}Html`, html);
+                                    setPlanField(`lessons.${activeDay}.${p.resourcesKey}`, stripHtml(html));
+                                    scheduleSave();
+                                  }}
+                                  onClick={handlePhaseClick}
+                                  onSelect={() => recordPhaseSelection(`${activeDay}-resources-${p.resourcesKey}`, resourceRefs.current[`${activeDay}-resources-${p.resourcesKey}`])}
+                                  onBlur={() => recordPhaseSelection(`${activeDay}-resources-${p.resourcesKey}`, resourceRefs.current[`${activeDay}-resources-${p.resourcesKey}`])}
+                                />
                             </div>
                           </article>
                         );
@@ -2323,7 +2807,7 @@ const LessonNotesEditor = () => {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <div className="bg-white rounded-xl shadow-2xl max-w-3xl w-full max-h-[80vh] flex flex-col overflow-hidden">
             <div className="border-b border-[#d8d2c6] bg-[#f5f2ec] px-4 py-3 flex items-center justify-between">
-              <span className="font-semibold text-[#1c2420]">Import lesson note</span>
+              <span className="font-semibold text-[#1c2420]">Import content</span>
               <button
                 type="button"
                 onClick={() => setContentLibraryOpen(false)}
@@ -2342,6 +2826,15 @@ const LessonNotesEditor = () => {
                 className="flex-1 min-w-[160px] border border-[#d8d2c6] rounded px-2 py-1.5 text-sm text-[#1c2420] focus-visible:ring-2 focus-visible:ring-[#d9a400]"
                 aria-label="Search content"
               />
+              <select
+                value={contentTargetColumn}
+                onChange={(e) => setContentTargetColumn(e.target.value)}
+                className="border border-[#d8d2c6] rounded px-2 py-1.5 text-sm text-[#1c2420] focus-visible:ring-2 focus-visible:ring-[#d9a400]"
+                aria-label="Target column"
+              >
+                <option value="activities">Learners Activities</option>
+                <option value="resources">Resources</option>
+              </select>
               <select
                 value={contentCategory}
                 onChange={(e) => setContentCategory(e.target.value)}
@@ -2373,27 +2866,13 @@ const LessonNotesEditor = () => {
                     type="button"
                     onClick={() => {
                       const isInline = item.type === 'latex' || item.type === 'text';
-                      if (isInline) {
-                        // Inline equation/symbol: wrapped in a span so text flows before and after.
-                        const html = `<span class="ll-inline-math" data-cid="content_${Date.now()}" data-latex="${item.type === 'latex' ? item.value.replace(/"/g, '&quot;') : ''}"><span class="ll-content" contenteditable="false">${libraryRender(item)}</span></span>`;
-                        const ref = phaseRefs.current[`${activeDay}-${contentTargetPhase}`];
-                        if (ref) {
-                          insertHtmlAtCursor(ref, html);
-                        } else {
-                          setPlanField(`lessons.${activeDay}.${contentTargetPhase}`, (plan.lessons[activeDay]?.[contentTargetPhase] || '') + html);
-                        }
-                      } else {
-                        // Block content (shapes, equipment): inserted as a figure.
-                        const html = `<figure class="ll-insert" data-cid="content_${Date.now()}" data-latex="${item.type === 'latex' ? item.value.replace(/"/g, '&quot;') : ''}" contenteditable="true"><div class="ll-content" contenteditable="false">${libraryRender(item)}</div><figcaption>${item.name}</figcaption><div class="ll-drag-handle" title="Drag to move">⠿</div><div class="ll-resize-handle nw"></div><div class="ll-resize-handle ne"></div><div class="ll-resize-handle sw"></div><div class="ll-resize-handle se"></div></figure>`;
-                        const ref = phaseRefs.current[`${activeDay}-${contentTargetPhase}`];
-                        if (ref) {
-                          insertHtmlAtCursor(ref, html);
-                        } else {
-                          setPlanField(`lessons.${activeDay}.${contentTargetPhase}`, (plan.lessons[activeDay]?.[contentTargetPhase] || '') + html);
-                        }
+                      const html = isInline
+                        ? `<span class="ll-inline-math" data-cid="content_${Date.now()}" data-latex="${item.type === 'latex' ? item.value.replace(/"/g, '&quot;') : ''}"><span class="ll-content" contenteditable="false">${libraryRender(item)}</span></span>`
+                        : `<figure class="ll-insert" data-cid="content_${Date.now()}" data-latex="${item.type === 'latex' ? item.value.replace(/"/g, '&quot;') : ''}" contenteditable="true"><div class="ll-content" contenteditable="false">${libraryRender(item)}</div><figcaption>${item.name}</figcaption><div class="ll-drag-handle" title="Drag to move">⠿</div><div class="ll-resize-handle nw"></div><div class="ll-resize-handle ne"></div><div class="ll-resize-handle sw"></div><div class="ll-resize-handle se"></div></figure>`;
+                      if (insertContentIntoCell(contentTargetPhase, contentTargetColumn, html)) {
+                        setContentLibraryOpen(false);
+                        scheduleSave();
                       }
-                      setContentLibraryOpen(false);
-                      scheduleSave();
                     }}
                     className="flex flex-col items-center gap-1 p-2 rounded border border-[#d8d2c6] bg-white hover:bg-[#f5f2ec] text-[#1c2420]"
                     title={item.info || item.name}
