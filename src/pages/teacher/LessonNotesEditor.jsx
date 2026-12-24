@@ -2136,6 +2136,16 @@ const LessonNotesEditor = () => {
                                 >
                                   <ImagePlus className="h-3 w-3" aria-hidden="true" />
                                 </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveSelected(p.key)}
+                                  disabled={locked}
+                                  className="inline-flex items-center gap-1 rounded-lg border border-[#dce4dc] bg-white px-2 py-1 text-[10px] font-bold text-[#b3321f] transition hover:bg-[#fde8da] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d9a400] disabled:cursor-not-allowed disabled:opacity-50"
+                                  title="Delete selected content"
+                                  aria-label={`Delete selected content in ${p.label}`}
+                                >
+                                  <Trash2 className="h-3 w-3" aria-hidden="true" />
+                                </button>
                                   <input
                                     type="text"
                                     value={phaseDuration}
@@ -2296,12 +2306,25 @@ const LessonNotesEditor = () => {
                     key={item.id}
                     type="button"
                     onClick={() => {
-                      const html = `<figure class="ll-insert" data-cid="content_${Date.now()}" data-latex="${item.type === 'latex' ? item.value.replace(/"/g, '&quot;') : ''}" contenteditable="false">${libraryRender(item)}<figcaption>${item.name}</figcaption><div class="ll-drag-handle" title="Drag to move">⠿</div><div class="ll-resize-handle nw"></div><div class="ll-resize-handle ne"></div><div class="ll-resize-handle sw"></div><div class="ll-resize-handle se"></div></figure>`;
-                      const ref = phaseRefs.current[`${activeDay}-${contentTargetPhase}`];
-                      if (ref) {
-                        insertHtmlAtCursor(ref, html);
+                      const isInline = item.type === 'latex' || item.type === 'text';
+                      if (isInline) {
+                        // Inline equation/symbol: wrapped in a span so text flows before and after.
+                        const html = `<span class="ll-inline-math" data-cid="content_${Date.now()}" data-latex="${item.type === 'latex' ? item.value.replace(/"/g, '&quot;') : ''}"><span class="ll-content" contenteditable="false">${libraryRender(item)}</span></span>`;
+                        const ref = phaseRefs.current[`${activeDay}-${contentTargetPhase}`];
+                        if (ref) {
+                          insertHtmlAtCursor(ref, html);
+                        } else {
+                          setPlanField(`lessons.${activeDay}.${contentTargetPhase}`, (plan.lessons[activeDay]?.[contentTargetPhase] || '') + html);
+                        }
                       } else {
-                        setPlanField(`lessons.${activeDay}.${contentTargetPhase}`, (plan.lessons[activeDay]?.[contentTargetPhase] || '') + html);
+                        // Block content (shapes, equipment): inserted as a figure.
+                        const html = `<figure class="ll-insert" data-cid="content_${Date.now()}" data-latex="${item.type === 'latex' ? item.value.replace(/"/g, '&quot;') : ''}" contenteditable="true"><div class="ll-content" contenteditable="false">${libraryRender(item)}</div><figcaption>${item.name}</figcaption><div class="ll-drag-handle" title="Drag to move">⠿</div><div class="ll-resize-handle nw"></div><div class="ll-resize-handle ne"></div><div class="ll-resize-handle sw"></div><div class="ll-resize-handle se"></div></figure>`;
+                        const ref = phaseRefs.current[`${activeDay}-${contentTargetPhase}`];
+                        if (ref) {
+                          insertHtmlAtCursor(ref, html);
+                        } else {
+                          setPlanField(`lessons.${activeDay}.${contentTargetPhase}`, (plan.lessons[activeDay]?.[contentTargetPhase] || '') + html);
+                        }
                       }
                       setContentLibraryOpen(false);
                       scheduleSave();
