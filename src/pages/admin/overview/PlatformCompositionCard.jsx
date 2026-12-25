@@ -122,19 +122,21 @@ const PlatformCompositionCard = ({ kpis }) => {
 /**
  * The platform SMS balance, alone on its own card.
  *
- * It is the platform's **master** credit aggregated across every school
- * (`GET /admin/sms-balance`), not any school's own balance — which is exactly why
- * it lives here and never in a school header. `DashboardLayout` documented the
- * reasoning when it refused to show this figure in the school shell, and that
- * decision is only half of it: a platform-wide number is meaningless to a bursar
- * and actionable to an operator, and the two shells are where those two people
- * are.
- *
- * When it runs out, every school's reminders stop — which is why this is the only
- * figure on the Overview that is allowed to be alarming on its own.
+ * It is the platform's **total SMS in play**, aggregated from the append-only pool
+ * ledger (`availableUnits` = bought-but-not-yet-allocated) plus what schools hold
+ * (`school.sms.balance`) — `GET /admin/dashboard` -> `kpis.sms.totalInPlay`. Showing
+ * only the school-held half (the old `totalBalance`) hid the units still sitting in the
+ * platform pool awaiting allocation and did not reconcile with the SMS credits page's
+ * pool ledger, so the card now carries both figures with a breakdown.
  */
 const SmsBalanceCard = ({ kpis }) => {
-  const balance = kpis?.sms?.totalBalance;
+  const sms = kpis?.sms || {};
+  // `totalInPlay` is the total (pool available + held by schools). Fall back to the
+  // school-held `totalBalance` so the card still reads sensibly against a payload
+  // from a build that predates the pool fields.
+  const total = sms.totalInPlay ?? sms.totalBalance ?? 0;
+  const poolAvailable = sms.poolAvailableUnits ?? 0;
+  const heldBySchools = sms.totalBalance ?? 0;
 
   return (
     <Card padding="p-5" className="flex flex-col">
@@ -142,7 +144,7 @@ const SmsBalanceCard = ({ kpis }) => {
         <div>
           <h2 className="text-[13px] font-extrabold leading-tight text-ink">SMS credit</h2>
           <p className="mt-0.5 text-[11px] font-semibold text-slate-500">
-            Master balance, all schools combined
+            Total SMS in play, all schools combined
           </p>
         </div>
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-500">
@@ -151,12 +153,23 @@ const SmsBalanceCard = ({ kpis }) => {
       </div>
 
       <p className="mt-5 text-[28px] font-extrabold leading-none tracking-tight text-ink">
-        {formatCount(balance)}
+        {formatCount(total)}
       </p>
       <p className="mt-1 text-[11px] font-semibold text-slate-500">messages remaining platform-wide</p>
 
-      <p className="mt-auto pt-4 text-[11px] font-semibold leading-relaxed text-slate-400">
-        <UserCog className="mr-1 inline h-3.5 w-3.5 align-text-bottom" aria-hidden="true" />
+      <dl className="mt-auto space-y-1 border-t border-slate-100 pt-4 text-[11px] font-semibold text-slate-500">
+        <div className="flex items-center justify-between">
+          <dt>In the platform pool (allocatable)</dt>
+          <dd className="tabular-nums text-slate-700">{formatCount(poolAvailable)}</dd>
+        </div>
+        <div className="flex items-center justify-between">
+          <dt>Held by schools</dt>
+          <dd className="tabular-nums text-slate-700">{formatCount(heldBySchools)}</dd>
+        </div>
+      </dl>
+
+      <p className="mt-2 text-[11px] font-semibold leading-relaxed text-slate-400">
+        <UserCog className="mr-1 inline h-3 w-3 align-text-bottom" aria-hidden="true" />
         When this reaches zero, every school&rsquo;s reminders stop at once.
       </p>
     </Card>

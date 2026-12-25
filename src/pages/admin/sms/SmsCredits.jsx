@@ -296,6 +296,12 @@ const SmsCredits = () => {
           <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Available in pool</p>
           {poolLoading ? <div className="mt-2 h-7 w-24 animate-pulse rounded bg-slate-100" /> : <p className="mt-1.5 text-[26px] font-extrabold tabular-nums tracking-tight text-ink">{formatCount(pool?.availableUnits ?? 0)}</p>}
           {pool?.isLow ? <p className="mt-1.5 flex items-center gap-1 text-[11px] font-bold text-amber-700"><TriangleAlert className="h-3 w-3" aria-hidden="true" />At or below the low threshold</p> : <p className="mt-1.5 text-[11px] font-semibold text-slate-400">Bought on {pool?.unitPricePes ? formatCedis(pool.unitPricePes) : '—'} each</p>}
+          {pool?.reconciled === false && pool?.ledgerAvailableUnits != null && pool?.ledgerAvailableUnits !== pool?.availableUnits ? (
+            <p className="mt-1.5 flex items-start gap-1 text-[11px] font-semibold leading-relaxed text-amber-800">
+              <TriangleAlert className="mt-px h-3 w-3 shrink-0" aria-hidden="true" />
+              Ledger says {formatCount(pool.ledgerAvailableUnits)} but the provider balance is {formatCount(pool.availableUnits)} — the ledger is out of sync and only the provider figure can be sent.
+            </p>
+          ) : null}
         </Card>
         <Card padding="p-4">
           <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Total topped up</p>

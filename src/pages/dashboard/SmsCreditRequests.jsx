@@ -283,7 +283,7 @@ const SmsCreditRequests = () => {
               {quoting ? <span className="text-[12px] font-semibold text-slate-400">updating…</span> : quote ? <span className="text-[22px] font-extrabold tabular-nums text-ink">{formatCedis(quote.totalPes)}</span> : <span className="text-[13px] font-semibold text-slate-400">—</span>}
             </div>
             {quote ? <p className="mt-1.5 text-[12px] font-semibold text-slate-500">{formatCount(quote.units)} SMS at {formatCedis(quote.unitPricePes)} each</p> : null}
-            {poolShort ? <p role="alert" className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-[12px] font-semibold leading-relaxed text-amber-800">{poolShort}</p> : quote ? <p className="mt-3 text-[12px] font-semibold text-slate-500">{formatCount(quote.poolAvailable)} units are available on the platform right now.</p> : null}
+            {poolShort ? <p role="alert" className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-[12px] font-semibold leading-relaxed text-amber-800">{poolShort}</p> : quote ? <p className="mt-3 text-[12px] font-semibold text-slate-500">{formatCount(quote.poolAvailable)} units are available on the platform right now.{quote.providerAvailableUnits != null && quote.providerAvailableUnits !== quote.poolAvailable ? ` (${formatCount(quote.providerAvailableUnits)} in the live provider bundle)` : ''}</p> : null}
           </div>
 
           {paymentMethod === 'mtn' ? (

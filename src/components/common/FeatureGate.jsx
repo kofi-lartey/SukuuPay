@@ -112,7 +112,7 @@ export const UpgradePrompt = ({
                 </li>
               ))}
               {upgradeTarget.features.length > 3 && (
-                <li className="flex items-center justify-center gap-1.5 text-slate-500">
+                <li key="more-features" className="flex items-center justify-center gap-1.5 text-slate-500">
                   +{upgradeTarget.features.length - 3} more features
                 </li>
               )}
