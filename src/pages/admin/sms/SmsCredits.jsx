@@ -507,5 +507,4 @@ const SmsCredits = () => {
   );
 };
 
-export { CREDIT_PROVIDERS, MAX_UNITS };
 export default SmsCredits;
