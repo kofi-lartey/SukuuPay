@@ -61,8 +61,12 @@ apiClient.interceptors.request.use((config) => {
 });
 
 // Unwrap the server's response envelope, and renew the session when it expires.
+// Binary (blob) responses must not be unwrapped: callers need the raw axios
+// response so `response.data` is the Blob and `response.headers` still carries
+// Content-Disposition. Flattening those would hand a non-Blob to
+// URL.createObjectURL and throw "Overload resolution failed".
 apiClient.interceptors.response.use(
-  (response) => response.data,
+  (response) => (response.config?.responseType === 'blob' ? response : response.data),
   async (error) => {
     const originalRequest = error.config;
     const status = error.response?.status;

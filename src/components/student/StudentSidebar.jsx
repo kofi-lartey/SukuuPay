@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { useStudentLmsPending, useStudentUnreadCount } from '../../hooks/useStudentNotifications';
 import { LogoMark } from '../common/Logo';
 import { STUDENT_ROUTES } from '../../utils/constants';
 
@@ -26,8 +27,8 @@ const NAV_ITEMS = [
   { key: 'fees', label: 'Fees', to: STUDENT_ROUTES.fees, icon: CreditCard, description: 'Fee balance and payment history.' },
   { key: 'messages', label: 'Messages', to: STUDENT_ROUTES.messages, icon: MessageSquare, description: 'Messages from your school.' },
   { key: 'community', label: 'Community', to: STUDENT_ROUTES.community, icon: Users, description: 'School-wide community.' },
-  { key: 'lms', label: 'LMS', to: STUDENT_ROUTES.lms, icon: BookOpen, description: 'Courses and learning materials.', badge: 3 },
-  { key: 'notifications', label: 'Notifications', to: STUDENT_ROUTES.notifications, icon: Bell, description: 'Your notifications.', badge: 4 },
+  { key: 'lms', label: 'LMS', to: STUDENT_ROUTES.lms, icon: BookOpen, description: 'Courses and learning materials.' },
+  { key: 'notifications', label: 'Notifications', to: STUDENT_ROUTES.notifications, icon: Bell, description: 'Your notifications.' },
 ];
 
 const initialsOf = (name) =>
@@ -49,6 +50,20 @@ const StudentSidebar = ({ user, variant = 'fixed', className = '', onClose }) =>
   const { logout } = useAuth();
   const { pathname } = useLocation();
   const isDrawer = variant === 'drawer';
+  const isDemo =
+    typeof window !== 'undefined' && localStorage.getItem('auth_token') === 'student-demo-token';
+  const { data: unreadCount = 0 } = useStudentUnreadCount({ enabled: !isDemo });
+  const { data: lmsPending = 0 } = useStudentLmsPending({ enabled: !isDemo });
+
+  const items = NAV_ITEMS.map((item) => {
+    if (item.key === 'notifications') {
+      return { ...item, badge: unreadCount > 0 ? unreadCount : undefined };
+    }
+    if (item.key === 'lms') {
+      return { ...item, badge: lmsPending > 0 ? lmsPending : undefined };
+    }
+    return item;
+  });
 
   const signOut = useCallback(async () => {
     await logout();
@@ -73,7 +88,7 @@ const StudentSidebar = ({ user, variant = 'fixed', className = '', onClose }) =>
           <span className="truncate">{item.label}</span>
           {item.badge ? (
             <span className="ml-auto inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-rose-500 px-1.5 text-[10px] font-extrabold text-white">
-              {item.badge}
+              {item.badge > 99 ? '99+' : item.badge}
             </span>
           ) : null}
         </NavLink>
@@ -111,7 +126,7 @@ const StudentSidebar = ({ user, variant = 'fixed', className = '', onClose }) =>
         )}
       </div>
       <nav className="min-h-0 flex-1 overflow-y-auto px-3 py-4">
-        <ul className="flex flex-col gap-1">{NAV_ITEMS.map(navRow)}</ul>
+        <ul className="flex flex-col gap-1">{items.map(navRow)}</ul>
       </nav>
       <div className="shrink-0 border-t border-slate-100 p-3">
         <Link

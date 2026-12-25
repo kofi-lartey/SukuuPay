@@ -45,11 +45,15 @@ const SummaryCard = ({ summary, today }) => {
   const late = summary?.late ?? 0;
   const absent = summary?.absent ?? 0;
   const excused = summary?.excused ?? 0;
-  const total = Math.max(present + late + absent, 1);
+  const missed = summary?.missed ?? 0;
+  // An auto-missed day is an unrecorded absence: it belongs in the scored total
+  // so the client's rate matches the server's `summary.rate`.
+  const total = Math.max(present + late + absent + missed, 1);
 
   const presentPct = (present / total) * 100;
   const latePct = (late / total) * 100;
   const absentPct = (absent / total) * 100;
+  const missedPct = (missed / total) * 100;
   // The same rule the server applies: a late mark is an attendance, and an
   // excused day is not scored. The fallback here exists only for a payload
   // that arrived without a summary, and it must not quote a different number
@@ -83,6 +87,7 @@ const SummaryCard = ({ summary, today }) => {
           <div className="h-full bg-[#059669]" style={{ width: `${presentPct}%` }} />
           <div className="h-full bg-[#D97706]" style={{ width: `${latePct}%` }} />
           <div className="h-full bg-[#DC2626]" style={{ width: `${absentPct}%` }} />
+          <div className="h-full bg-[#94A3B8]" style={{ width: `${missedPct}%` }} />
         </div>
       </div>
 
@@ -90,6 +95,7 @@ const SummaryCard = ({ summary, today }) => {
         <StatusPill tone="green">Present · {present} days</StatusPill>
         <StatusPill tone="amber">Late · {late} days</StatusPill>
         <StatusPill tone="red">Absent · {absent} days</StatusPill>
+        {missed > 0 ? <StatusPill tone="slate">Missed · {missed} days</StatusPill> : null}
         {excused > 0 ? <StatusPill tone="sky">Excused · {excused} days</StatusPill> : null}
       </div>
     </div>
@@ -140,11 +146,13 @@ const MonthGrid = ({ month, onToggle, expanded }) => {
                     ? 'bg-[#FEF3C7] text-[#92400E]'
                     : day.status === 'absent'
                       ? 'bg-[#FEE2E2] text-[#991B1B]'
-                      : day.status === 'excused'
-                        ? 'bg-[#DBEAFE] text-[#1E40AF]'
-                        : day.status === 'future'
-                          ? 'bg-white border border-slate-200 text-slate-400'
-                          : 'bg-slate-100 text-slate-400';
+                      : day.status === 'missed'
+                        ? 'bg-[#E2E8F0] text-[#475569]'
+                        : day.status === 'excused'
+                          ? 'bg-[#DBEAFE] text-[#1E40AF]'
+                          : day.status === 'future'
+                            ? 'bg-white border border-slate-200 text-slate-400'
+                            : 'bg-slate-100 text-slate-400';
               const isToday = day.isToday;
 
               return (
@@ -172,9 +180,11 @@ const LogRow = ({ entry }) => {
       ? 'green'
       : entry.status === 'late'
         ? 'amber'
-        : entry.status === 'excused'
-          ? 'sky'
-          : 'red';
+        : entry.status === 'missed'
+          ? 'slate'
+          : entry.status === 'excused'
+            ? 'sky'
+            : 'red';
 
   return (
     <li className="border-b border-slate-100 py-3 last:border-b-0">

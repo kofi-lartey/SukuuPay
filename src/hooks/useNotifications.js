@@ -138,6 +138,9 @@ export const useNotifications = ({ enabled = true } = {}) => {
 
       try {
         await markNotificationRead(notificationId);
+        // Sync with the server so the badge reflects the persisted read state,
+        // not just the optimistic decrement.
+        await refreshBadge();
       } catch (caught) {
         setRows((current) =>
           current.map((row) => (String(row._id) === String(notificationId) ? previous : row))

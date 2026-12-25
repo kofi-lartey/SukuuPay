@@ -4,7 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { getStudentLms, startStudentLmsAssessment, submitStudentLmsAssessment } from '../../services/student';
 import api from '../../services/api';
 import { useToast } from '../../hooks/useToast';
-import { BookOpen, ClipboardList, CheckCircle2, Clock, ChevronRight, ChevronLeft, Calendar, Sparkles, Loader2, AlertCircle, RefreshCw, Video } from 'lucide-react';
+import { BookOpen, Bell, ClipboardList, CheckCircle2, Clock, ChevronRight, ChevronLeft, Calendar, Sparkles, Loader2, AlertCircle, RefreshCw, Video } from 'lucide-react';
 import { STUDENT_ROUTES } from '../../utils/constants';
 import AssessmentPreview from '../../components/lms/AssessmentPreview';
 import StudentQuizView from '../../components/lms/StudentQuizView';
@@ -495,11 +495,10 @@ const Lms = () => {
 
   const studyPlans = data?.studyPlans || [];
   const assessments = (data?.assessments || []).filter((a) => !a.attachedToLesson);
-  const newPlans = studyPlans.filter((p) => isNew(p.createdAt)).length;
   const newAssessments = assessments.filter((a) => isNew(a.createdAt) && !a.submission).length;
 
   const TABS = [
-    { key: 'courses', label: 'Courses', icon: BookOpen, count: 0 },
+    { key: 'courses', label: 'Courses', icon: BookOpen, count: studyPlans.length },
     { key: 'assessments', label: 'Assessments', icon: ClipboardList, count: newAssessments },
     { key: 'meetings', label: 'Join Class Meeting', icon: Video, count: meetings.length },
   ];
@@ -518,7 +517,7 @@ const Lms = () => {
           </div>
         </div>
         <Link to={STUDENT_ROUTES.notifications} className="relative inline-flex items-center gap-2 rounded-xl bg-slate-100 px-3 py-2 text-[12px] font-bold text-slate-700 hover:bg-slate-200">
-          <Clock className="h-4 w-4" /> Due soon
+          <Bell className="h-4 w-4" /> Notifications
         </Link>
       </div>
 
@@ -600,7 +599,7 @@ const Lms = () => {
                 <p className="text-[13px] font-extrabold text-ink">{m.title}</p>
                 <p className="text-[11px] text-slate-400">{m.className} · Live</p>
               </div>
-              <button type="button" onClick={() => window.open(`https://meet.jit.si/${encodeURIComponent(m.roomName)}#config.prejoinPageEnabled=false`, '_blank')} className="rounded-xl bg-teal-600 px-3 py-1.5 text-[11.5px] font-extrabold text-white hover:bg-teal-700 shrink-0">Join</button>
+               <button type="button" onClick={() => { const link = m.meetingLink || (m.roomName ? `https://meet.jit.si/${encodeURIComponent(m.roomName)}#config.prejoinPageEnabled=false` : null); if (link) window.open(link, '_blank'); }} className="rounded-xl bg-teal-600 px-3 py-1.5 text-[11.5px] font-extrabold text-white hover:bg-teal-700 shrink-0">Join</button>
             </div>
           ))}
         </div>

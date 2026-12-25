@@ -2,9 +2,8 @@ import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Bell, LogOut, Menu, User } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { useStudentUnreadCount } from '../../hooks/useStudentNotifications';
 import { STUDENT_ROUTES } from '../../utils/constants';
-
-const UNREAD_NOTIFICATIONS = 4;
 
 const TITLE_BY_ROUTE = (pathname) => {
   const exact = [
@@ -31,6 +30,9 @@ const StudentTopBar = ({ onOpenNav, navOpen = false }) => {
   const { pathname } = useLocation();
   const title = TITLE_BY_ROUTE(pathname);
   const [menuOpen, setMenuOpen] = useState(false);
+  const isDemo =
+    typeof window !== 'undefined' && localStorage.getItem('auth_token') === 'student-demo-token';
+  const { data: unreadCount = 0 } = useStudentUnreadCount({ enabled: !isDemo });
 
   return (
     <header className="sticky top-0 z-30 shrink-0 border-b border-slate-200 bg-white">
@@ -48,13 +50,13 @@ const StudentTopBar = ({ onOpenNav, navOpen = false }) => {
         <div className="ml-auto flex shrink-0 items-center gap-2">
           <Link
             to={STUDENT_ROUTES.notifications}
-            aria-label="Notifications"
+            aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
             className="relative flex h-9 w-9 items-center justify-center rounded-xl text-slate-600 transition-colors hover:bg-slate-100"
           >
             <Bell className="h-5 w-5" aria-hidden="true" />
-            {UNREAD_NOTIFICATIONS > 0 && (
+            {unreadCount > 0 && (
               <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-extrabold text-white">
-                {UNREAD_NOTIFICATIONS}
+                {unreadCount > 99 ? '99+' : unreadCount}
               </span>
             )}
           </Link>

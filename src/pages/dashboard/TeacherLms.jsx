@@ -46,6 +46,7 @@ export default function TeacherLms() {
   const [meetingTitle, setMeetingTitle] = useState("");
   const [meetingStart, setMeetingStart] = useState("");
   const [meetingEnd, setMeetingEnd] = useState("");
+  const [meetingLink, setMeetingLink] = useState("");
   const [meetings, setMeetings] = useState([]);
   const [meetingRoom, setMeetingRoom] = useState(null);
   const [gradebook, setGradebook] = useState([]);
@@ -467,17 +468,22 @@ export default function TeacherLms() {
               <label className="space-y-1 text-[11px] font-bold text-slate-500">
                 Ends (optional)
                 <input type="datetime-local" value={meetingEnd} onChange={(e) => setMeetingEnd(e.target.value)} className="min-h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-medium text-slate-700 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100" />
-              </label>
-            </div>
+               </label>
+               <label className="space-y-1 text-[11px] font-bold text-slate-500 sm:col-span-2">
+                 Meeting link (optional — Google Meet/Zoom/Teams)
+                 <input value={meetingLink} onChange={(e) => setMeetingLink(e.target.value)} placeholder="https://meet.google.com/..." className="min-h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100" />
+               </label>
+             </div>
             <button onClick={async () => {
                 if (!meetingClass) {
                   toast.error("Choose a class before creating a meeting.");
                   return;
                 }
                 try {
-                  const r = await api.post("/teacher/lms/meetings", { className: meetingClass, title: meetingTitle || "Live class", startAt: meetingStart || null, endAt: meetingEnd || null });
-                  setMeetings((p) => [r.data.data, ...p]);
-                  window.open(`https://meet.jit.si/${encodeURIComponent(r.data.data.roomName)}#config.prejoinPageEnabled=false`, '_blank');
+                   const r = await api.post("/teacher/lms/meetings", { className: meetingClass, title: meetingTitle || "Live class", startAt: meetingStart || null, endAt: meetingEnd || null, meetingLink: meetingLink || null });
+                   setMeetings((p) => [r.data.data, ...p]);
+                   const link = r.data.data.meetingLink || (r.data.data.roomName ? `https://meet.jit.si/${encodeURIComponent(r.data.data.roomName)}#config.prejoinPageEnabled=false` : null);
+                   if (link) window.open(link, '_blank');
                 } catch (e) { toast.error(e?.response?.data?.message || "Failed"); }
               }} disabled={!meetingClass} className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl bg-brand-700 px-5 text-sm font-extrabold text-white transition hover:bg-brand-800 disabled:cursor-not-allowed disabled:opacity-50">
               <Video className="h-4 w-4" aria-hidden="true" /> Create &amp; start

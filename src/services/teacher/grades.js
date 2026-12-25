@@ -86,3 +86,37 @@ export const fetchTeacherReviewCards = (params = {}) =>
  */
 export const fetchTeacherReviewCard = (recordId) =>
   apiClient.get(`/admin/reports/teacher-review/${encodeURIComponent(recordId)}`);
+
+/**
+ * Download the review card as a PDF.
+ *
+ * The server streams a PDF rendered from the same card the view shows, so the
+ * export cannot drift from what the teacher is looking at. The filename comes
+ * from the response's Content-Disposition when present.
+ */
+export const downloadTeacherReviewCardPdf = async (recordId) => {
+  const response = await apiClient.get(
+    `/admin/reports/teacher-review/${encodeURIComponent(recordId)}/pdf`,
+    { responseType: 'blob' }
+  );
+
+  // Guard against the server answering with JSON (e.g. an error envelope that
+  // bypassed the status path): createObjectURL would otherwise throw.
+  if (!response?.data || typeof response.data === 'string' || !(response.data instanceof Blob)) {
+    throw new Error('The server did not return a PDF.');
+  }
+
+  const disposition = response.headers?.['content-disposition'] || '';
+  const match = /filename="?([^"]+)"?/.exec(disposition);
+  const filename = match ? match[1] : `report-card-${recordId}.pdf`;
+
+  const href = URL.createObjectURL(response.data);
+  const anchor = document.createElement('a');
+  anchor.href = href;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  setTimeout(() => URL.revokeObjectURL(href), 0);
+  return { filename };
+};

@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import {
   fetchMyLessonPlan,
+  fetchMyLessonPlans,
   saveLessonPlan,
   submitLessonPlan,
   withdrawLessonPlan,
@@ -725,7 +726,7 @@ const LessonNotesEditor = () => {
     weekNumber: location.state?.weekNumber ?? '',
     weekEndingDate: location.state?.weekEndingDate || null,
   }));
-  const [planId, setPlanId] = useState(null);
+  const [planId, setPlanId] = useState(() => location.state?.planId || null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('notes'); // notes | design | preview
   const [activeDay, setActiveDay] = useState(0);
@@ -807,18 +808,19 @@ const LessonNotesEditor = () => {
       const serial = ++lastSavedSerial.current;
       const id = planId;
       try {
+        // Do not send status: the server owns transitions and would reject an
+        // approved/submitted plan (LESSON_PLAN_LOCKED). A locked plan is never
+        // saved here, so the payload always targets an editable draft.
         const payload = {
-          teacherId: user ? (user._id || user.id || null) : null,
           className: planToSave.className,
           subjectId: planToSave.subjectId,
           termId: planToSave.termId,
           weekNumber: planToSave.weekNumber,
-          status: planToSave.status,
           classSize: planToSave.classSize,
           lessons: planToSave.lessons.filter(Boolean),
         };
         const saved = await saveLessonPlan(id, payload);
-        if (saved?.data?._id) {
+        if (saved?.data?._id && !locked) {
           setPlanId(saved.data._id);
           sessionStorage.setItem(draftKey, saved.data._id);
           setPlan((current) => ({ ...current, _id: saved.data._id }));
@@ -827,10 +829,15 @@ const LessonNotesEditor = () => {
           toast.success('Saved');
         }
       } catch (error) {
-        console.error('Autosave failed', error);
+        // A locked/approved plan must not silently present as a saved draft.
+        if (error?.response?.status === 403) {
+          toast.error('This lesson note is approved and read-only.');
+        } else {
+          console.error('Autosave failed', error);
+        }
       }
     }, 500);
-  }, [planId, locked, plan, user, className, subjectId, draftKey, toast]);
+  }, [planId, locked, plan, className, subjectId, draftKey, toast]);
 
   const handleImportPlan = async (event) => {
     const file = event.target.files?.[0];
@@ -891,9 +898,11 @@ const LessonNotesEditor = () => {
     URL.revokeObjectURL(url);
   };
 
+  // Resolve the plan this editor should open. The list passes the exact plan id
+  // (including approved ones); only fall back to the session draft when there is
+  // no id in navigation state, and never let a stale draft override a known plan.
   useEffect(() => {
     setLoading(true);
-    const stored = sessionStorage.getItem(draftKey);
     let active = true;
 
     const loadEditor = async () => {
@@ -915,29 +924,109 @@ const LessonNotesEditor = () => {
         console.error('Class size could not be loaded.', error);
       }
 
+      const applyPlan = (payload) => {
+        if (!active) return;
+        // Services resolve through the apiClient interceptor, which returns the
+        // whole envelope, so the plan lives at payload.data.data; fall back to
+        // payload.data / payload for callers that already unwrapped.
+        const body = payload?.data?.data ?? payload?.data ?? payload;
+        const fullPlan = body?.plan ?? body;
+        if (!Array.isArray(body?.lessons)) return;
+        const lessons = [...WEEKDAYS.map((day) => emptyLesson(day))];
+        body.lessons.forEach((item) => {
+          const idx = WEEKDAYS.indexOf(item.day);
+          if (idx >= 0) lessons[idx] = item;
+        });
+        setPlanId(fullPlan?._id || null);
+        setPlan({
+          ...fullPlan,
+          className,
+          subjectId,
+          termId: fullPlan.termId || location.state?.termId || '',
+          weekNumber: fullPlan.weekNumber ?? location.state?.weekNumber ?? '',
+          weekEndingDate: location.state?.weekEndingDate || fullPlan.weekEndingDate || null,
+          classSize: fullPlan.classSize || classSize,
+          lessons,
+        });
+        setResourcesNonce((n) => n + 1);
+        setLoading(false);
+      };
+
+      const clearDraft = () => {
+        sessionStorage.removeItem(draftKey);
+      };
+
+      const loadById = async (id) => {
+        setPlanId(id);
+        try {
+          const response = await fetchMyLessonPlan(id);
+          const payload = response?.data ?? response;
+          if (active) applyPlan(payload);
+          return true;
+        } catch (error) {
+          // Fall through to the list-based lookup below so a stale id does not
+          // leave the teacher with a blank editor.
+          console.error('Lesson plan could not be loaded by id.', error);
+          return false;
+        }
+      };
+
+      // 1. The id the list handed us (Draft, Returned or Approved).
+      const fromState = location.state?.planId;
+      if (fromState && OBJECT_ID.test(fromState) && (await loadById(fromState))) {
+        return;
+      }
+
+      // 2. Resolve by class/subject/term/week from the teacher's list. This is
+      //    what makes an approved plan reachable without any stored state.
+      try {
+        const listRes = await fetchMyLessonPlans({
+          termId: location.state?.termId || undefined,
+          weekNumber: location.state?.weekNumber ?? undefined,
+        });
+        const list = Array.isArray(listRes?.data?.plans)
+          ? listRes.data.plans
+          : Array.isArray(listRes?.data)
+            ? listRes.data
+            : Array.isArray(listRes?.plans)
+              ? listRes.plans
+              : Array.isArray(listRes)
+                ? listRes
+                : [];
+        const match = list.find(
+          (p) =>
+            p.classId?.className === className &&
+            (p.subjectId?._id || p.subjectId) === subjectId &&
+            String(p.weekNumber) === String(location.state?.weekNumber ?? '')
+        );
+        if (match && active) {
+          await loadById(match._id);
+          if (active) return;
+        }
+      } catch (error) {
+        console.error('Lesson plans could not be listed.', error);
+      }
+
+      // 3. Last resort: a session draft, but only when it still matches this
+      //    class/subject/week so it cannot hijack an approved plan.
+      const stored = sessionStorage.getItem(draftKey);
       if (stored && OBJECT_ID.test(stored)) {
-        setPlanId(stored);
         try {
           const response = await fetchMyLessonPlan(stored);
           const payload = response?.data ?? response;
           const fullPlan = payload?.plan ?? payload;
-          if (active && Array.isArray(payload?.lessons)) {
-            const lessons = [...WEEKDAYS.map((day) => emptyLesson(day))];
-            payload.lessons.forEach((item) => {
-              const idx = WEEKDAYS.indexOf(item.day);
-              if (idx >= 0) lessons[idx] = item;
-            });
-            setPlan({
-              ...fullPlan,
-              className,
-              subjectId,
-              weekEndingDate: location.state?.weekEndingDate || fullPlan.weekEndingDate || null,
-              classSize: fullPlan.classSize || classSize,
-              lessons,
-            });
+          const sameLesson =
+            fullPlan &&
+            fullPlan.classId?.className === className &&
+            (fullPlan.subjectId?._id || fullPlan.subjectId) === subjectId &&
+            String(fullPlan.weekNumber) === String(location.state?.weekNumber ?? '');
+          if (active && sameLesson) {
+            applyPlan(payload);
+            return;
           }
+          clearDraft();
         } catch {
-          // A missing session draft starts as a fresh plan below.
+          clearDraft();
         }
       }
 
@@ -955,7 +1044,7 @@ const LessonNotesEditor = () => {
     return () => {
       active = false;
     };
-  }, [draftKey, className, subjectId]);
+  }, [draftKey, className, subjectId, location.state?.planId]);
 
   const hydrateActiveDay = () => {
     for (const { key } of PHASES) {

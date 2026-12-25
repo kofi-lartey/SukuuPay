@@ -48,6 +48,19 @@ const StudentOverview = () => {
   const pendingTasks = Array.isArray(studentData?.pendingTasks) ? studentData.pendingTasks : [];
   const studentImage = profile?.image || null;
 
+  // The overview returns LMS counts (studyPlans, assessments, pending) computed
+  // from the database. Use them instead of hardcoded placeholders; when there is
+  // no overview payload (demo mode, or a failed first load) show an em dash rather
+  // than inventing numbers.
+  const lms = studentData?.lms;
+  const hasLmsStats = Boolean(studentData && lms);
+  const lmsStat = (value) =>
+    hasLmsStats && Number.isFinite(Number(value)) ? Number(value) : null;
+  const lmsCourses = lmsStat(lms?.studyPlans);
+  const lmsAssessments = lmsStat(lms?.assessments);
+  const lmsPending = lmsStat(lms?.pending);
+  const lmsDisplay = (value) => (value === null ? '—' : value);
+
   if (isLoading && !isDemo) {
     return (
       <div className="flex items-center justify-center h-64">
@@ -75,7 +88,7 @@ const StudentOverview = () => {
           <div className="flex items-center gap-2">
             <AlertCircle className="h-5 w-5 text-amber-600" />
             <p className="text-[13px] font-semibold text-amber-900">
-              Could not reach the server. Showing cached/local data.
+              Could not reach the server. Showing cached data where available.
             </p>
           </div>
           <button
@@ -177,7 +190,15 @@ const StudentOverview = () => {
                   pendingTasks.map((task, idx) => (
                     <div key={task.id ?? idx} className="flex items-center justify-between bg-slate-50 rounded-lg p-2">
                       <span className="text-[12.5px] font-bold text-ink truncate pr-2">{task.title}</span>
-                      <span className="text-[10.5px] font-extrabold text-amber-600 bg-amber-100 px-2 py-0.5 rounded-md whitespace-nowrap">{task.due}</span>
+                      {task.due ? (
+                        <span className="text-[10.5px] font-extrabold text-amber-600 bg-amber-100 px-2 py-0.5 rounded-md whitespace-nowrap">
+                          {task.due}
+                        </span>
+                      ) : (
+                        <span className="text-[10.5px] font-extrabold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md whitespace-nowrap">
+                          No due date
+                        </span>
+                      )}
                     </div>
                   ))
                 ) : (
@@ -193,20 +214,20 @@ const StudentOverview = () => {
               <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Learning</p>
               <BookOpen className="h-4 w-4 text-slate-400" />
             </div>
-            <div className="grid grid-cols-3 gap-2 text-center">
-              <div className="rounded-xl bg-slate-50 p-2">
-                <p className="text-[15px] font-extrabold text-ink">2</p>
-                <p className="text-[10px] text-slate-500">Courses</p>
+              <div className="grid grid-cols-3 gap-2 text-center">
+                <div className="rounded-xl bg-slate-50 p-2">
+                  <p className="text-[15px] font-extrabold text-ink">{lmsDisplay(lmsCourses)}</p>
+                  <p className="text-[10px] text-slate-500">Courses</p>
+                </div>
+                <div className="rounded-xl bg-slate-50 p-2">
+                  <p className="text-[15px] font-extrabold text-ink">{lmsDisplay(lmsAssessments)}</p>
+                  <p className="text-[10px] text-slate-500">Assessments</p>
+                </div>
+                <div className="rounded-xl bg-slate-50 p-2">
+                  <p className="text-[15px] font-extrabold text-ink">{lmsDisplay(lmsPending)}</p>
+                  <p className="text-[10px] text-slate-500">Pending</p>
+                </div>
               </div>
-              <div className="rounded-xl bg-slate-50 p-2">
-                <p className="text-[15px] font-extrabold text-ink">2</p>
-                <p className="text-[10px] text-slate-500">Pending</p>
-              </div>
-              <div className="rounded-xl bg-slate-50 p-2">
-                <p className="text-[15px] font-extrabold text-ink">1</p>
-                <p className="text-[10px] text-slate-500">New Plans</p>
-              </div>
-            </div>
             <Link to={STUDENT_ROUTES.lms} className="mt-3 flex items-center justify-center w-full rounded-xl bg-slate-100 py-2 text-[12px] font-extrabold text-slate-700 hover:bg-slate-200">
               Open LMS
             </Link>
@@ -266,6 +287,7 @@ const StudentOverview = () => {
                   <thead>
                     <tr className="text-slate-400">
                       <th className="py-1 pr-3 font-extrabold">Subject</th>
+                      <th className="py-1 pr-3 font-extrabold">Term</th>
                       <th className="py-1 pr-3 font-extrabold">Class</th>
                       <th className="py-1 pr-3 font-extrabold">Exam</th>
                       <th className="py-1 pr-3 font-extrabold">Total</th>
@@ -274,9 +296,10 @@ const StudentOverview = () => {
                   </thead>
                   <tbody>
                     {grades.map((g, idx) => (
-                      <tr key={g.subject ?? idx} className="border-t border-slate-100">
-                        <td className="py-1.5 pr-3 font-bold text-ink">{g.subject}</td>
-                        <td className="py-1.5 pr-3 text-slate-600">{g.classScore ?? '—'}</td>
+<tr key={g.subject ?? idx} className="border-t border-slate-100">
+                          <td className="py-1.5 pr-3 font-bold text-ink">{g.subject}</td>
+                          <td className="py-1.5 pr-3 text-slate-600">{g.term ?? '—'}</td>
+                          <td className="py-1.5 pr-3 text-slate-600">{g.classScore ?? '—'}</td>
                         <td className="py-1.5 pr-3 text-slate-600">{g.examScore ?? '—'}</td>
                         <td className="py-1.5 pr-3 text-slate-600">{g.total ?? '—'}</td>
                         <td className="py-1.5 font-extrabold text-brand-700">{g.grade || '—'}</td>
@@ -338,11 +361,12 @@ const StudentOverview = () => {
           <h2 className="text-[15px] font-extrabold text-ink mb-3">Grades</h2>
           {grades.length > 0 ? (
             <table className="w-full text-left text-[12.5px]">
-              <thead><tr className="text-slate-400"><th className="py-1 pr-3">Subject</th><th className="py-1 pr-3">Class</th><th className="py-1 pr-3">Exam</th><th className="py-1 pr-3">Total</th><th className="py-1">Grade</th></tr></thead>
+              <thead><tr className="text-slate-400"><th className="py-1 pr-3">Subject</th><th className="py-1 pr-3">Term</th><th className="py-1 pr-3">Class</th><th className="py-1 pr-3">Exam</th><th className="py-1 pr-3">Total</th><th className="py-1">Grade</th></tr></thead>
               <tbody>
                 {grades.map((g, idx) => (
                   <tr key={idx} className="border-t border-slate-100">
                     <td className="py-1.5 pr-3 font-bold text-ink">{g.subject}</td>
+                    <td className="py-1.5 pr-3 text-slate-600">{g.term ?? '—'}</td>
                     <td className="py-1.5 pr-3 text-slate-600">{g.classScore ?? '—'}</td>
                     <td className="py-1.5 pr-3 text-slate-600">{g.examScore ?? '—'}</td>
                     <td className="py-1.5 pr-3 text-slate-600">{g.total ?? '—'}</td>

@@ -282,8 +282,7 @@ const Students = () => {
       setMessageStudent(null);
       const msg = result?.data?.message;
       success(
-        `Reminder sent to ${msg?.toDisplay || (messageStudent.parents?.[0]?.parentName || messageStudent.studentName)} for ${messageStudent.studentName}. ` +
-          `Balance after: ${formatCount(result?.data?.balanceAfter ?? 0)} SMS left.`
+        `Reminder sent to ${msg?.toDisplay || (messageStudent.parents?.[0]?.parentName || messageStudent.studentName)} for ${messageStudent.studentName}.`
       );
     } catch (err) {
       errorToast(err?.message || 'The reminder could not be sent.');

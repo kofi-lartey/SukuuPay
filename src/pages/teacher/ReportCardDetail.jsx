@@ -1,6 +1,8 @@
+import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, FileText, Loader2, Mail, Phone, Users } from 'lucide-react';
+import { ArrowLeft, Download, FileText, Loader2, Mail, Phone, Users } from 'lucide-react';
 import { useTeacherReviewCard } from '../../hooks/teacher/useGrades';
+import { downloadTeacherReviewCardPdf } from '../../services/teacher/grades';
 import useToast from '../../hooks/useToast';
 import { TEACHER_ROUTES } from '../../utils/constants';
 import TeacherPageHeader from '../../components/teacher/TeacherPageHeader';
@@ -18,6 +20,20 @@ const ReportCardDetail = () => {
   const navigate = useNavigate();
   const card = useTeacherReviewCard(recordId);
   const toast = useToast();
+  const [exporting, setExporting] = useState(false);
+
+  const handleExportPdf = async () => {
+    setExporting(true);
+    try {
+      await downloadTeacherReviewCardPdf(recordId);
+      toast.success('Report card PDF downloaded.');
+    } catch (error) {
+      toast.error(error?.message || 'Could not export the report card.');
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const navigateToReview = (reportCard) => {
     const params = new URLSearchParams();
     if (reportCard?.studentClass || reportCard?.className) {
@@ -88,6 +104,19 @@ const ReportCardDetail = () => {
         description={`${studentClass} · ${c.term || '—'} · ${c.academicYear || '—'} · Status: ${c.status || 'review'}`}
         icon={FileText}
       >
+        <button
+          type="button"
+          onClick={handleExportPdf}
+          disabled={exporting || card.isPending}
+          className="inline-flex min-h-10 items-center rounded-xl border border-white/15 bg-white/10 px-3 text-xs font-bold text-white transition hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {exporting ? (
+            <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
+          ) : (
+            <Download className="mr-2 h-4 w-4" aria-hidden="true" />
+          )}
+          Export PDF
+        </button>
         <button
           type="button"
           onClick={() => navigateToReview(c)}

@@ -479,6 +479,7 @@ const LessonNotes = () => {
                         <Link
                           to={TEACHER_ROUTES.lessonNotesEditor(className, subjectId)}
                           state={{
+                            planId,
                             termId: currentTerm?._id,
                             weekNumber: selectedWeek?.number,
                             weekEndingDate: selectedWeek?.endingDate,

@@ -206,7 +206,7 @@ export default function StudentLms() {
                 <h3 className="font-extrabold text-gray-900">{m.title}</h3>
                 <p className="text-xs text-gray-500">{m.className} · Live</p>
               </div>
-              <button onClick={() => window.open(`https://meet.jit.si/${encodeURIComponent(m.roomName)}#config.prejoinPageEnabled=false`, '_blank')} className="px-4 py-2 bg-teal-600 text-white rounded-xl font-semibold text-sm">Join</button>
+               <button onClick={() => { const link = m.meetingLink || (m.roomName ? `https://meet.jit.si/${encodeURIComponent(m.roomName)}#config.prejoinPageEnabled=false` : null); if (link) window.open(link, '_blank'); }} className="px-4 py-2 bg-teal-600 text-white rounded-xl font-semibold text-sm">Join</button>
             </div>
           ))}
         </section>

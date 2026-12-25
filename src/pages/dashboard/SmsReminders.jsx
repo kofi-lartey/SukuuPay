@@ -84,7 +84,7 @@ const SmsReminders = () => {
         );
       } else {
         success(
-          `Queued ${formatCount(job?.recipients || 0)} reminders. ${formatCount(job?.balanceAfter ?? 0)} SMS left.`
+          `Queued ${formatCount(job?.recipients || 0)} reminders.`
         );
       }
     } catch (err) {
@@ -110,7 +110,7 @@ const SmsReminders = () => {
       const result = await topUpSmsCredits({ schoolId: sms.schoolId, units });
       setTopUpOpen(false);
       success(
-        `Added ${formatCount(result.topUp?.units ?? units)} SMS. Balance is now ${formatCount(result.balance)}.`
+        `Added ${formatCount(result.topUp?.units ?? units)} SMS.`
       );
       // The composer's cost estimate and the header pill both read the balance.
       // Re-read it rather than bumping it locally — a locally-incremented number

@@ -21,16 +21,19 @@ export const useMarkNotificationRead = (token) => {
       // Optimistic update: mark read immediately so the UI responds before the
       // server round-trip. On failure we roll back by invalidating.
       queryClient.setQueriesData(
-        { queryKey: ['parent-notifications', token] },
+        { queryKey: ['parent-notifications', token], exact: false },
         (old) => {
           if (!old) return old;
           return {
             ...old,
-            data: old.data.map((n) =>
-              String(n._id) === String(notificationId)
-                ? { ...n, readAt: n.readAt || new Date().toISOString() }
-                : n
-            ),
+            data: {
+              ...old.data,
+              notifications: old.data.notifications.map((n) =>
+                String(n._id) === String(notificationId)
+                  ? { ...n, readAt: n.readAt || new Date().toISOString() }
+                  : n
+              ),
+            },
           };
         }
       );
@@ -54,15 +57,18 @@ export const useMarkAllNotificationsRead = (token) => {
     mutationFn: () => markAllNotificationsRead(token),
     onMutate: () => {
       queryClient.setQueriesData(
-        { queryKey: ['parent-notifications', token] },
+        { queryKey: ['parent-notifications', token], exact: false },
         (old) => {
           if (!old) return old;
           return {
             ...old,
-            data: old.data.map((n) => ({
-              ...n,
-              readAt: n.readAt || new Date().toISOString(),
-            })),
+            data: {
+              ...old.data,
+              notifications: old.data.notifications.map((n) => ({
+                ...n,
+                readAt: n.readAt || new Date().toISOString(),
+              })),
+            },
           };
         }
       );
